@@ -69,22 +69,29 @@ pub fn current_project(app: AppHandle) -> Option<Project> {
     current(&app)
 }
 
-/// Dados do trocador: todos os projetos e o id do atual.
+/// Quantos recentes o trocador mostra (teclas `1–4`).
+pub const RECENTS: usize = 4;
+
+/// Dados do trocador: todos os projetos, o id do atual e os recentes.
 #[derive(Debug, Serialize)]
 pub struct SwitcherData {
     pub current_id: Option<i64>,
+    /// Até 4 repos usados por último, do mais novo ao mais antigo, sem o atual.
+    pub recent_ids: Vec<i64>,
     pub projects: Vec<Project>,
 }
 
 /// Lido da memória do núcleo e do SQLite local: o trocador abre sem esperar git.
 #[tauri::command]
 pub fn switcher_data(app: AppHandle) -> SwitcherData {
+    let db = app.state::<Db>();
+    let current_id = db.with(store::current_repo_id).ok().flatten();
+    let recent_ids = db
+        .with(|c| store::recent_repo_ids(c, RECENTS, current_id))
+        .unwrap_or_default();
     SwitcherData {
-        current_id: app
-            .state::<Db>()
-            .with(store::current_repo_id)
-            .ok()
-            .flatten(),
+        current_id,
+        recent_ids,
         projects: all(&app),
     }
 }

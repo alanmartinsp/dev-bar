@@ -23,6 +23,7 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
   const [query, setQuery] = useState("");
   const [projects, setProjects] = useState<Project[]>([]);
   const [currentId, setCurrentId] = useState<number | null>(null);
+  const [recentIds, setRecentIds] = useState<number[]>([]);
   const [selected, setSelected] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,18 +34,28 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
       .then((data) => {
         setProjects(data.projects);
         setCurrentId(data.current_id);
+        setRecentIds(data.recent_ids);
       })
       .catch((e) => setError(errorText(e)));
   }, []);
 
   const sections: Section[] = useMemo(() => {
-    const others = projects.filter((p) => p.repo.id !== currentId);
+    const byId = new Map(projects.map((p) => [p.repo.id, p]));
+    const recents = recentIds.flatMap((id) => byId.get(id) ?? []);
+    const others = projects.filter(
+      (p) => p.repo.id !== currentId && !recentIds.includes(p.repo.id),
+    );
     if (query.trim()) {
       const found = fuzzyFilter(projects, query, (p) => ({ name: p.repo.name, group: p.group }));
       return [{ title: "Resultados", items: found.slice(0, MAX_RESULTS) }];
     }
-    return [{ title: "Projetos", items: others }];
-  }, [projects, currentId, query]);
+    return [
+      { title: "Recentes", items: recents },
+      { title: recents.length ? "Outros projetos" : "Projetos", items: others },
+    ];
+  }, [projects, currentId, recentIds, query]);
+
+  const recents = query.trim() ? [] : sections[0].items;
 
   const flat = sections.flatMap((s) => s.items);
   const active = Math.min(selected, Math.max(flat.length - 1, 0));
@@ -59,6 +70,15 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
   };
 
   const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // Com a busca vazia, `1–4` abrem os recentes direto; com texto, são digitados.
+    if (query === "" && /^[1-4]$/.test(e.key)) {
+      const recent = recents[Number(e.key) - 1];
+      if (recent) {
+        e.preventDefault();
+        open(recent);
+      }
+      return;
+    }
     switch (e.key) {
       case "Escape":
         e.preventDefault();
@@ -125,6 +145,7 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
                       onMouseEnter={() => setSelected(i)}
                       onClick={() => open(project)}
                     >
+                      {section.title === "Recentes" && <kbd>{i + 1}</kbd>}
                       <span className="switcher__name">{project.repo.name}</span>
                       <span className="switcher__group">{project.group ?? ""}</span>
                       <span className={`switcher__status tone-${text.tone}`}>{text.short}</span>

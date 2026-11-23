@@ -20,7 +20,12 @@ export const setIslandMode = (mode: Mode, restoreFocus = false) =>
 /** Fecha a ilha (`Esc`) e devolve o foco à janela que estava ativa antes. */
 export const closeSwitcher = () => invoke<void>("close_switcher");
 
-export type SwitcherData = { current_id: number | null; projects: Project[] };
+export type SwitcherData = {
+  current_id: number | null;
+  /** Até 4 repos usados por último (teclas `1–4`), sem o atual. */
+  recent_ids: number[];
+  projects: Project[];
+};
 
 /** Dados do trocador, lidos da memória do núcleo (sem esperar git). */
 export const switcherData = () => invoke<SwitcherData>("switcher_data");
