@@ -411,3 +411,73 @@ body,
   background: var(--accent);
   color: #0d1830;
 }
+
+/* Estado "Trocando" (T22) */
+.switching {
+  box-sizing: border-box;
+  display: block;
+  width: 520px;
+  padding: 16px 20px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--pill-bg);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.switching--failed {
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+.switching__title {
+  margin: 0 0 10px;
+  font-family: var(--mono);
+  font-size: 16px;
+}
+
+.switching__from {
+  color: var(--muted);
+}
+
+.switching__to {
+  font-weight: 700;
+}
+
+.switching__steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.switching__steps .ok > span:first-child {
+  color: var(--ok);
+}
+
+.switching__steps .fail > span:first-child {
+  color: var(--danger);
+}
+
+.switching__status {
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.switching__errors {
+  margin-top: 10px;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.switching__errors p {
+  margin: 4px 0 0;
+}
+
+.switching__hint {
+  color: var(--muted);
+}

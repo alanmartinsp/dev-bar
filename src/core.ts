@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Project } from "./api";
+import type { Project, StoredStatus } from "./api";
 
 /** Modo da ilha controlado pelo núcleo (evento `island-mode`). */
 export type Mode = "pill" | "expanded" | "switcher" | "switching" | "notification";
@@ -30,11 +30,18 @@ export type SwitcherData = {
 /** Dados do trocador, lidos da memória do núcleo (sem esperar git). */
 export const switcherData = () => invoke<SwitcherData>("switcher_data");
 
+export const SWITCHED = "switched";
+
+/** O que o dev-bar fez numa troca de projeto (estado "Trocando"). */
 export type SwitchReport = {
   repo_id: number;
   name: string;
+  from: string | null;
   vscode: "focused" | "opened" | null;
-  terminal: boolean;
+  /** Nome da janela do Windows Terminal, se abriu. */
+  terminal: string | null;
+  status: StoredStatus | null;
+  default_branch: string;
   errors: string[];
   elapsed_ms: number;
 };
