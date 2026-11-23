@@ -1,0 +1,10 @@
+:root {
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  color: #f2f2f2;
+  background-color: #1b1d22;
+}
+
+.container {
+  padding: 24px;
+}
