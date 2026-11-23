@@ -354,6 +354,10 @@ pub fn current_repo_id(conn: &Connection) -> Result<Option<i64>> {
 }
 
 /// Repos distintos usados mais recentemente, do mais novo para o mais antigo.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "usada pelos recentes do trocador na T20")
+)]
 pub fn recent_repo_ids(conn: &Connection, limit: usize, exclude: Option<i64>) -> Result<Vec<i64>> {
     let mut stmt = conn.prepare(
         "SELECT repo_id FROM recent_switches

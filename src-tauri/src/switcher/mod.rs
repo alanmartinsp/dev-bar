@@ -8,9 +8,10 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use serde::Serialize;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
-use crate::window;
+use crate::db::{store, Db};
+use crate::{project, window};
 
 /// Foca a janela do VS Code com a pasta do repo ou abre uma nova.
 #[tauri::command]
@@ -61,6 +62,17 @@ pub fn switch_to(app: AppHandle, path: String) -> SwitchReport {
     };
 
     window::back_to_pill(&app);
+
+    // Repo cadastrado vira o projeto atual (o trocador provisório ainda usa caminhos).
+    let registered = app
+        .state::<Db>()
+        .with(store::list_repos)
+        .unwrap_or_default()
+        .into_iter()
+        .find(|r| folder == std::path::Path::new(&r.path));
+    if let Some(repo) = registered {
+        project::set_current(&app, repo.id);
+    }
 
     let report = SwitchReport {
         name,

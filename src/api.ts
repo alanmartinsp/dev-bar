@@ -29,6 +29,26 @@ export type FolderInfo = {
   remote_branches: string[];
 };
 
+/** Os 5 status do PRD, na ordem de prioridade. */
+export type RepoState = "conflito" | "rebase" | "alterado" | "atras" | "em_dia";
+
+/** Último status conhecido de um repo (`repo_status`). */
+export type StoredStatus = {
+  repo_id: number;
+  branch: string | null;
+  behind: number;
+  dirty_files: number;
+  state: RepoState;
+  last_commit: { sha: string; message: string; at: string } | null;
+  error: string | null;
+  fetched_at: string | null;
+};
+
+/** Repo com grupo e último status: o projeto atual ou um item do trocador. */
+export type Project = { repo: Repo; group: string | null; status: StoredStatus | null };
+
+export const STATUS_CHANGED = "repo-status-changed";
+export const CURRENT_CHANGED = "current-changed";
 export const REPOS_CHANGED = "repos-changed";
 export const SETTINGS_CHANGED = "settings-changed";
 
@@ -47,6 +67,10 @@ export const api = {
   openManager: (tab?: "repos" | "settings" | "add") => invoke<void>("open_manager", { tab }),
   pickFolder: () => invoke<string | null>("pick_folder"),
   inspectFolder: (path: string) => invoke<FolderInfo>("inspect_folder", { path }),
+  currentProject: () => invoke<Project | null>("current_project"),
+  listStatuses: () => invoke<StoredStatus[]>("list_statuses"),
+  refreshRepo: (id: number, fetch: boolean) => invoke<StoredStatus>("refresh_repo", { id, fetch }),
+  previewCron: (expr: string) => invoke<string[]>("preview_cron", { expr }),
 };
 
 /** Escuta um evento do núcleo e devolve a função para parar de escutar. */

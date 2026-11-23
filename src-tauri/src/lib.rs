@@ -9,6 +9,7 @@ mod git;
 mod manager;
 mod monitor;
 mod process;
+mod project;
 mod switcher;
 mod window;
 
@@ -48,6 +49,7 @@ pub fn run() {
             monitor::list_statuses,
             monitor::refresh_repo,
             monitor::preview_cron,
+            project::current_project,
             diagnostics::frontend_log,
         ])
         .run(tauri::generate_context!())
