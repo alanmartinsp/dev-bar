@@ -82,6 +82,7 @@ export default function ManagerApp() {
               groups={groups}
               selectedId={target?.kind === "edit" ? target.repo.id : null}
               onSelect={(repo) => setTarget({ kind: "edit", repo })}
+              onError={setError}
             />
           </aside>
           <section className="mgr__main">

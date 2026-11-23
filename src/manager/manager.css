@@ -168,6 +168,53 @@ select {
   gap: 8px;
 }
 
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.group-head .repo-list__title {
+  margin-bottom: 0;
+}
+
+.group-head__actions {
+  display: none;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.group-head:hover .group-head__actions,
+.group-head:focus-within .group-head__actions {
+  display: flex;
+}
+
+.group-head--edit {
+  flex-wrap: wrap;
+  padding: 4px 0;
+}
+
+.group-head--edit .field__input {
+  flex: 1;
+  padding: 6px 10px;
+}
+
+.group-head__ask {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.new-group {
+  display: flex;
+  gap: 8px;
+}
+
+.new-group .field__input {
+  flex: 1;
+}
+
 .repo-list__group {
   margin-top: 20px;
 }

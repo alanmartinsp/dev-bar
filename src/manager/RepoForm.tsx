@@ -13,6 +13,9 @@ type RepoFormProps = {
 
 const BRANCHES = ["main", "master"];
 
+/** Valor da opção "Novo grupo…" no seletor de grupo. */
+const NEW_GROUP = "__new__";
+
 function initialInput(target: FormTarget): RepoInput {
   if (target.kind === "edit") {
     const { id: _id, created_at: _created, missing: _missing, ...input } = target.repo;
@@ -34,6 +37,19 @@ export function RepoForm({ target, groups, onDone }: RepoFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /** Nome do grupo sendo criado; `null` quando o campo de grupo mostra a lista. */
+  const [newGroup, setNewGroup] = useState<string | null>(null);
+
+  const createGroup = async () => {
+    if (!newGroup?.trim()) return;
+    try {
+      const group = await api.createGroup(newGroup);
+      set("group_id", group.id);
+      setNewGroup(null);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
 
   const remove = async () => {
     if (target.kind !== "edit") return;
@@ -99,21 +115,52 @@ export function RepoForm({ target, groups, onDone }: RepoFormProps) {
             required
           />
         </label>
-        <label className="field">
-          <span className="field__label">Grupo</span>
-          <select
-            className="field__input"
-            value={input.group_id ?? ""}
-            onChange={(e) => set("group_id", e.target.value ? Number(e.target.value) : null)}
-          >
-            <option value="">Sem grupo</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="field">
+          <label className="field__label" htmlFor="repo-group">
+            Grupo
+          </label>
+          {newGroup === null ? (
+            <select
+              id="repo-group"
+              className="field__input"
+              value={input.group_id ?? ""}
+              onChange={(e) => {
+                if (e.target.value === NEW_GROUP) setNewGroup("");
+                else set("group_id", e.target.value ? Number(e.target.value) : null);
+              }}
+            >
+              <option value="">Sem grupo</option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+              <option value={NEW_GROUP}>Novo grupo…</option>
+            </select>
+          ) : (
+            <div className="new-group">
+              <input
+                id="repo-group"
+                className="field__input"
+                placeholder="Nome do grupo"
+                value={newGroup}
+                autoFocus
+                onChange={(e) => setNewGroup(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    createGroup();
+                  } else if (e.key === "Escape") {
+                    setNewGroup(null);
+                  }
+                }}
+              />
+              <button type="button" className="btn btn--small btn--primary" onClick={createGroup}>
+                Criar
+              </button>
+            </div>
+          )}
+        </div>
         <label className="field">
           <span className="field__label">Branch padrão</span>
           <select
