@@ -38,6 +38,8 @@ export type SwitchReport = {
   name: string;
   from: string | null;
   vscode: "focused" | "opened" | null;
+  /** O terminal só abre na troca quando o repo tem "Comandos ao abrir". */
+  terminal_requested: boolean;
   /** Nome da janela do Windows Terminal, se abriu. */
   terminal: string | null;
   status: StoredStatus | null;

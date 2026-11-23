@@ -37,6 +37,8 @@ pub struct SwitchReport {
     /// Projeto atual antes da troca.
     pub from: Option<String>,
     pub vscode: Option<vscode::Outcome>,
+    /// O terminal só abre na troca quando o repo tem "Comandos ao abrir".
+    pub terminal_requested: bool,
     /// Nome da janela do Windows Terminal, se abriu.
     pub terminal: Option<String>,
     /// Status do repo novo (recalculado na troca, sem fetch).
@@ -46,8 +48,12 @@ pub struct SwitchReport {
     pub elapsed_ms: u64,
 }
 
-/// Troca para o repo: abre o terminal na pasta, traz o VS Code para frente,
-/// registra o projeto atual e mostra o estado "Trocando".
+/// Troca para o repo: traz o VS Code para frente, registra o projeto atual e
+/// mostra o estado "Trocando".
+///
+/// O terminal não abre automaticamente (fica no botão "Terminal" da ilha
+/// expandida). A exceção são repos com "Comandos ao abrir": para eles o
+/// terminal abre na pasta e roda os comandos, senão os comandos nunca rodariam.
 ///
 /// Roda enquanto a ilha está em primeiro plano (o trocador está aberto), o que
 /// permite ao Windows aceitar a troca de foco para o VS Code.
@@ -65,13 +71,14 @@ pub fn switch_repo(app: AppHandle, id: i64) -> Result<SwitchReport, String> {
         errors.push(format!("a pasta {} não existe mais", folder.display()));
     }
 
-    // O terminal primeiro: o `wt` abre de forma assíncrona, e o VS Code
-    // focado logo depois é o que o usuário vê na frente.
+    // Com comandos, o terminal abre primeiro: o `wt` abre de forma assíncrona,
+    // e o VS Code focado logo depois é o que o usuário vê na frente.
     let commands = app
         .state::<Db>()
         .with(|c| store::repo_commands(c, id))
         .unwrap_or_default();
-    let terminal = if folder.is_dir() {
+    let terminal_requested = !commands.is_empty();
+    let terminal = if terminal_requested && folder.is_dir() {
         match terminal::open_with(&folder, &commands) {
             Ok(()) => Some(terminal::window_name(
                 &folder.file_name().unwrap_or_default().to_string_lossy(),
@@ -108,6 +115,7 @@ pub fn switch_repo(app: AppHandle, id: i64) -> Result<SwitchReport, String> {
         name: target.repo.name,
         from,
         vscode,
+        terminal_requested,
         terminal,
         status,
         default_branch: target.repo.default_branch,

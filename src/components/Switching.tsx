@@ -78,10 +78,14 @@ export function Switching({ report }: SwitchingProps) {
         <li className={report.vscode ? "ok" : "fail"}>
           <span aria-hidden="true">{report.vscode ? "✓" : "✕"}</span> VS Code: {vscode}
         </li>
-        <li className={report.terminal ? "ok" : "fail"}>
-          <span aria-hidden="true">{report.terminal ? "✓" : "✕"}</span> Terminal:{" "}
-          {report.terminal ? `janela ${report.terminal}` : "não abriu"}
-        </li>
+        {report.terminal_requested && (
+          <li className={report.terminal ? "ok" : "fail"}>
+            <span aria-hidden="true">{report.terminal ? "✓" : "✕"}</span> Terminal:{" "}
+            {report.terminal
+              ? `comandos ao abrir rodando na janela ${report.terminal}`
+              : "não abriu"}
+          </li>
+        )}
         {report.status && behind === 0 && (
           <li className="ok">
             <span aria-hidden="true">•</span> Status:{" "}
