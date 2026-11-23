@@ -2,9 +2,61 @@
   font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   font-size: 14px;
   color: #f2f2f2;
-  background-color: #1b1d22;
+  --pill-bg: #000;
+  --muted: #a3a8b3;
+  --warn-bg: #f2c94c;
+  --warn-fg: #1b1d22;
+  --mono: "Cascadia Mono", "Consolas", monospace;
 }
 
-.container {
-  padding: 24px;
+/* A janela é transparente: só a pílula é desenhada. */
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+}
+
+.pill {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  white-space: nowrap;
+}
+
+.pill__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn-bg);
+  flex: none;
+}
+
+.pill__repo {
+  font-family: var(--mono);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pill__branch {
+  font-family: var(--mono);
+  color: var(--muted);
+}
+
+.pill__status {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-weight: 600;
 }
