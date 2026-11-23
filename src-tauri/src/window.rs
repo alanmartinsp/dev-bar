@@ -141,6 +141,12 @@ fn close_switcher_inner(app: &AppHandle, restore_focus: bool) {
     }
 }
 
+/// Volta para a pílula depois de uma troca, sem mexer no foco (que já foi
+/// para o VS Code do repo escolhido).
+pub fn back_to_pill(app: &AppHandle) {
+    close_switcher_inner(app, false);
+}
+
 /// `Esc` no trocador: volta para a pílula e devolve o foco à janela anterior.
 #[tauri::command]
 pub fn close_switcher(app: AppHandle) {
