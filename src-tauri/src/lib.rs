@@ -22,6 +22,7 @@ pub fn run() {
             window::close_switcher,
             window::island_status,
             switcher::open_vscode,
+            switcher::open_terminal,
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o dev-bar");
