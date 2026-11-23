@@ -47,6 +47,25 @@ export type StoredStatus = {
 /** Repo com grupo e último status: o projeto atual ou um item do trocador. */
 export type Project = { repo: Repo; group: string | null; status: StoredStatus | null };
 
+/** Resultado de um repo no "Sincronizar todos". */
+export type SyncOutcome =
+  | { kind: "updated"; commits: number }
+  | { kind: "up_to_date" }
+  | { kind: "needs_you"; reason: string }
+  | { kind: "error"; message: string };
+
+export type SyncSummary = {
+  updated: number;
+  up_to_date: number;
+  needs_you: number;
+  errors: number;
+  items: { repo_id: number; name: string; outcome: SyncOutcome }[];
+};
+
+export type SyncProgress = { done: number; total: number };
+
+export const SYNC_PROGRESS = "sync-progress";
+export const SYNC_DONE = "sync-done";
 export const STATUS_CHANGED = "repo-status-changed";
 export const CURRENT_CHANGED = "current-changed";
 export const REPOS_CHANGED = "repos-changed";
@@ -72,6 +91,7 @@ export const api = {
   refreshRepo: (id: number, fetch: boolean) => invoke<StoredStatus>("refresh_repo", { id, fetch }),
   previewCron: (expr: string) => invoke<string[]>("preview_cron", { expr }),
   pullRepo: (id: number) => invoke<{ commits: number; status: StoredStatus }>("pull_repo", { id }),
+  syncAll: () => invoke<SyncSummary>("sync_all"),
 };
 
 /** Escuta um evento do núcleo e devolve a função para parar de escutar. */

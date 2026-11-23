@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, errorText, type Project } from "../api";
 import { closeSwitcher, openTerminal, openVscode, setIslandMode } from "../core";
 import { pullBlocker, statusText, timeAgo } from "../statusText";
+import { useSyncProgress } from "../hooks/useSyncProgress";
 
 type ExpandedProps = {
   project: Project;
@@ -9,7 +10,7 @@ type ExpandedProps = {
 
 /**
  * Ilha expandida (T17): contexto do projeto atual e ações rápidas.
- * Abrir repositório e Sincronizar todos chegam nas tarefas seguintes do marco 4.
+ * Abrir repositório chega na T27.
  */
 export function Expanded({ project }: ExpandedProps) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -20,6 +21,7 @@ export function Expanded({ project }: ExpandedProps) {
   const text = statusText(status, repo.default_branch);
   const last = status?.last_commit;
   const blocker = pullBlocker(status, repo.default_branch);
+  const sync = useSyncProgress();
 
   const pull = () => {
     setPulling(true);
@@ -117,8 +119,13 @@ export function Expanded({ project }: ExpandedProps) {
         <button className="btn-wide btn-wide--primary" onClick={() => setIslandMode("switcher")}>
           Trocar projeto · Ctrl+Alt+J
         </button>
-        <button className="btn-wide" disabled title="Chega no marco 4">
-          Sincronizar todos
+        <button
+          className="btn-wide"
+          disabled={!!sync}
+          title="Fetch em todos e pull só nos repos limpos na branch padrão"
+          onClick={() => api.syncAll().catch((e) => setError(errorText(e)))}
+        >
+          {sync ? `Sincronizando ${sync.done}/${sync.total}…` : "Sincronizar todos"}
         </button>
       </div>
     </div>

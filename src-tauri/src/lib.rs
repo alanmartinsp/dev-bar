@@ -14,6 +14,8 @@ mod project;
 mod switcher;
 mod window;
 
+use tauri::Manager;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -21,6 +23,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             db::setup(app.handle())?;
+            app.manage(actions::SyncState::default());
             monitor::setup(app.handle());
             window::setup(app.handle())?;
             Ok(())
@@ -48,6 +51,7 @@ pub fn run() {
             manager::pick_folder,
             manager::inspect_folder,
             actions::pull_repo,
+            actions::sync_all,
             monitor::list_statuses,
             monitor::refresh_repo,
             monitor::preview_cron,

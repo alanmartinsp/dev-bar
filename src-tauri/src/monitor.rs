@@ -90,7 +90,7 @@ fn cron_expr(app: &AppHandle) -> String {
     setting(app, "fetch.cron").unwrap_or_else(|| DEFAULT_CRON.into())
 }
 
-fn max_parallel(app: &AppHandle) -> usize {
+pub fn max_parallel(app: &AppHandle) -> usize {
     setting(app, "fetch.max_parallel")
         .and_then(|v| v.parse().ok())
         .unwrap_or(DEFAULT_PARALLEL)
