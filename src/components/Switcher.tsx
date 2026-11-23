@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errorText, type Project } from "../api";
-import { switchRepo, switcherData, type SwitchReport } from "../core";
+import { openTerminal, switchRepo, switcherData, type SwitchReport } from "../core";
 import { fuzzyFilter } from "../fuzzy";
 import { statusText } from "../statusText";
 
@@ -16,7 +16,8 @@ type Section = { title: string; items: Project[] };
 
 /**
  * Trocador de projetos (T19): busca aproximada por nome e grupo, navegação
- * por `↑`/`↓`, `Enter` abre o selecionado e `Esc` fecha.
+ * por `↑`/`↓`, `Enter` abre o selecionado e `Esc` fecha. Cada linha tem ações
+ * rápidas: VS Code, terminal (`Ctrl+T`), página do repo (`Ctrl+O`) e fixar (`Ctrl+P`).
  */
 export function Switcher({ onClose, onSwitched }: SwitcherProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -90,11 +91,24 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
       .catch((e) => setError(errorText(e)));
   };
 
+  /** Ações rápidas: abrem direto, sem trocar de projeto. */
+  const openTerminalFor = (project: Project | undefined) => {
+    if (!project) return;
+    openTerminal(project.repo.path).catch((e) => setError(errorText(e)));
+  };
+  const openPageFor = (project: Project | undefined) => {
+    if (!project?.repo.remote_url) return;
+    api.openRepoPage(project.repo.id).catch((e) => setError(errorText(e)));
+  };
+
   const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.ctrlKey && e.key.toLowerCase() === "p") {
-      e.preventDefault();
-      togglePin(flat[active]);
-      return;
+    if (e.ctrlKey && !e.altKey) {
+      const action = { p: togglePin, t: openTerminalFor, o: openPageFor }[e.key.toLowerCase()];
+      if (action) {
+        e.preventDefault();
+        action(flat[active]);
+        return;
+      }
     }
     // Com a busca vazia, `1–4` abrem os recentes direto; com texto, são digitados.
     if (query === "" && /^[1-4]$/.test(e.key)) {
@@ -178,21 +192,45 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
                         <span className="switcher__current">atual</span>
                       )}
                       <span className={`switcher__status tone-${text.tone}`}>{text.short}</span>
-                      <button
-                        type="button"
-                        className="switcher__pin"
-                        aria-pressed={project.repo.pinned}
-                        aria-label={project.repo.pinned ? "Desafixar" : "Fixar"}
-                        title={`${project.repo.pinned ? "Desafixar" : "Fixar"} (Ctrl+P)`}
-                        tabIndex={-1}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          togglePin(project);
-                          inputRef.current?.focus();
-                        }}
-                      >
-                        {project.repo.pinned ? "★" : "☆"}
-                      </button>
+                      <span className="quick" aria-label={`Ações de ${project.repo.name}`}>
+                        <QuickButton
+                          label="Abrir no VS Code"
+                          hint="Enter"
+                          onClick={() => open(project)}
+                        >
+                          &lt;/&gt;
+                        </QuickButton>
+                        <QuickButton
+                          label="Abrir terminal na pasta"
+                          hint="Ctrl+T"
+                          onClick={() => openTerminalFor(project)}
+                        >
+                          &gt;_
+                        </QuickButton>
+                        <QuickButton
+                          label={
+                            project.repo.remote_url
+                              ? "Abrir repositório no navegador"
+                              : "Sem remoto origin"
+                          }
+                          hint="Ctrl+O"
+                          disabled={!project.repo.remote_url}
+                          onClick={() => openPageFor(project)}
+                        >
+                          ↗
+                        </QuickButton>
+                        <QuickButton
+                          label={project.repo.pinned ? "Desafixar" : "Fixar"}
+                          hint="Ctrl+P"
+                          pressed={project.repo.pinned}
+                          onClick={() => {
+                            togglePin(project);
+                            inputRef.current?.focus();
+                          }}
+                        >
+                          {project.repo.pinned ? "★" : "☆"}
+                        </QuickButton>
+                      </span>
                     </li>
                   );
                 })}
@@ -205,5 +243,40 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
         + Adicionar repositório
       </button>
     </div>
+  );
+}
+
+/** Botão de ação rápida de uma linha do trocador. */
+function QuickButton({
+  label,
+  hint,
+  disabled,
+  pressed,
+  onClick,
+  children,
+}: {
+  label: string;
+  hint: string;
+  disabled?: boolean;
+  pressed?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className="quick__btn"
+      aria-label={label}
+      aria-pressed={pressed}
+      title={`${label} (${hint})`}
+      disabled={disabled}
+      tabIndex={-1}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+    >
+      {children}
+    </button>
   );
 }
