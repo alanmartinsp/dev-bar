@@ -582,3 +582,12 @@ body,
 .notification__reason {
   color: var(--busy);
 }
+
+.switcher__current {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--info-bg);
+  color: var(--info);
+  font-size: 11px;
+  font-weight: 600;
+}

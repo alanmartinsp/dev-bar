@@ -50,10 +50,13 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
       const found = fuzzyFilter(projects, query, (p) => ({ name: p.repo.name, group: p.group }));
       return [{ title: "Resultados", items: found.slice(0, MAX_RESULTS) }];
     }
+    // O projeto atual também aparece (no fim, para não mudar os números 1–4).
+    const current = projects.filter((p) => p.repo.id === currentId);
     return [
       { title: "Recentes", items: recents },
       { title: "Fixados", items: pinned },
       { title: recents.length || pinned.length ? "Outros projetos" : "Projetos", items: others },
+      { title: "Projeto atual", items: current },
     ];
   }, [projects, currentId, recentIds, query]);
 
@@ -171,6 +174,9 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
                       {section.title === "Recentes" && <kbd>{i + 1}</kbd>}
                       <span className="switcher__name">{project.repo.name}</span>
                       <span className="switcher__group">{project.group ?? ""}</span>
+                      {project.repo.id === currentId && (
+                        <span className="switcher__current">atual</span>
+                      )}
                       <span className={`switcher__status tone-${text.tone}`}>{text.short}</span>
                       <button
                         type="button"
