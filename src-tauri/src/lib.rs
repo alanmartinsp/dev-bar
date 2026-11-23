@@ -3,6 +3,7 @@
 //! A interface (React no WebView2) só desenha; todo o trabalho real acontece
 //! aqui, exposto por comandos IPC e devolvido por eventos.
 
+mod actions;
 mod db;
 mod diagnostics;
 mod git;
@@ -46,6 +47,7 @@ pub fn run() {
             manager::open_manager,
             manager::pick_folder,
             manager::inspect_folder,
+            actions::pull_repo,
             monitor::list_statuses,
             monitor::refresh_repo,
             monitor::preview_cron,

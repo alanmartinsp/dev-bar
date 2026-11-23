@@ -512,3 +512,25 @@ body,
   font-weight: 600;
   cursor: pointer;
 }
+
+/* Pull (T24) */
+.action--hot {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.action--hot span {
+  color: var(--warn);
+}
+
+.expanded__hint {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.expanded__notice {
+  margin: 10px 0 0;
+  color: var(--ok);
+  font-size: 13px;
+}

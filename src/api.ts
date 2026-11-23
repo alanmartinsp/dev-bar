@@ -71,6 +71,7 @@ export const api = {
   listStatuses: () => invoke<StoredStatus[]>("list_statuses"),
   refreshRepo: (id: number, fetch: boolean) => invoke<StoredStatus>("refresh_repo", { id, fetch }),
   previewCron: (expr: string) => invoke<string[]>("preview_cron", { expr }),
+  pullRepo: (id: number) => invoke<{ commits: number; status: StoredStatus }>("pull_repo", { id }),
 };
 
 /** Escuta um evento do núcleo e devolve a função para parar de escutar. */

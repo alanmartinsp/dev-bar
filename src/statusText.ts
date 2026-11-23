@@ -63,3 +63,24 @@ export function timeAgo(iso: string | null | undefined, now = Date.now()): strin
   const d = Math.floor(h / 24);
   return `há ${plural(d, "dia", "dias")}`;
 }
+
+/**
+ * Motivo para o Pull estar indisponível, ou `null` se parece seguro.
+ * O núcleo confere de novo antes de executar; aqui é só para desabilitar o
+ * botão e explicar o porquê.
+ */
+export function pullBlocker(status: StoredStatus | null, defaultBranch: string): string | null {
+  if (!status) return "status ainda não calculado";
+  if (status.error?.includes("não existe mais")) return "a pasta do repositório não existe mais";
+  switch (status.state) {
+    case "conflito":
+    case "rebase":
+      return "rebase, merge ou conflito em andamento";
+    case "alterado":
+      return `${plural(status.dirty_files, "arquivo alterado", "arquivos alterados")}: faça commit antes do pull`;
+  }
+  if (status.branch !== defaultBranch) {
+    return `na branch ${status.branch ?? "(HEAD destacado)"}, não na ${defaultBranch}`;
+  }
+  return null;
+}

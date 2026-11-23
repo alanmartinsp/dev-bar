@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { errorText, type Project } from "../api";
+import { api, errorText, type Project } from "../api";
 import { closeSwitcher, openTerminal, openVscode, setIslandMode } from "../core";
-import { statusText, timeAgo } from "../statusText";
+import { pullBlocker, statusText, timeAgo } from "../statusText";
 
 type ExpandedProps = {
   project: Project;
@@ -9,14 +9,34 @@ type ExpandedProps = {
 
 /**
  * Ilha expandida (T17): contexto do projeto atual e ações rápidas.
- * Pull, Abrir repositório e Sincronizar todos chegam no marco 4.
+ * Abrir repositório e Sincronizar todos chegam nas tarefas seguintes do marco 4.
  */
 export function Expanded({ project }: ExpandedProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [pulling, setPulling] = useState(false);
   const { repo, status, group } = project;
   const text = statusText(status, repo.default_branch);
   const last = status?.last_commit;
+  const blocker = pullBlocker(status, repo.default_branch);
+
+  const pull = () => {
+    setPulling(true);
+    setError(null);
+    setNotice(null);
+    api
+      .pullRepo(repo.id)
+      .then(({ commits }) =>
+        setNotice(
+          commits === 0
+            ? `Já estava em dia com a ${repo.default_branch}.`
+            : `${commits} ${commits === 1 ? "commit trazido" : "commits trazidos"} da ${repo.default_branch}.`,
+        ),
+      )
+      .catch((e) => setError(errorText(e)))
+      .finally(() => setPulling(false));
+  };
 
   useEffect(() => {
     rootRef.current?.focus();
@@ -67,8 +87,14 @@ export function Expanded({ project }: ExpandedProps) {
       )}
 
       <div className="actions">
-        <button className="action" disabled title="Chega no marco 4">
-          <span aria-hidden="true">↓</span>Pull
+        <button
+          className={`action ${status?.state === "atras" && !blocker ? "action--hot" : ""}`}
+          disabled={!!blocker || pulling}
+          title={blocker ?? `Pull fast-forward da origin/${repo.default_branch}`}
+          onClick={pull}
+        >
+          <span aria-hidden="true">↓</span>
+          {pulling ? "Atualizando…" : "Pull"}
         </button>
         <button className="action" onClick={() => run(openVscode(repo.path))}>
           <span aria-hidden="true">&lt;/&gt;</span>VS Code
@@ -81,6 +107,10 @@ export function Expanded({ project }: ExpandedProps) {
         </button>
       </div>
 
+      {blocker && status?.state !== "em_dia" && (
+        <p className="expanded__hint">Pull indisponível: {blocker}.</p>
+      )}
+      {notice && <p className="expanded__notice">{notice}</p>}
       {error && <p className="expanded__error">{error}</p>}
 
       <div className="expanded__footer">

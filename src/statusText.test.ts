@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StoredStatus } from "./api";
-import { statusText, timeAgo } from "./statusText";
+import { pullBlocker, statusText, timeAgo } from "./statusText";
 
 const base: StoredStatus = {
   repo_id: 1,
@@ -47,5 +47,22 @@ describe("timeAgo", () => {
     expect(timeAgo("2026-11-23T10:00:00Z", now)).toBe("há 2 h");
     expect(timeAgo("2026-11-19T12:00:00Z", now)).toBe("há 4 dias");
     expect(timeAgo(null, now)).toBe("nunca");
+  });
+});
+
+describe("pullBlocker", () => {
+  it("libera repo limpo na branch padrão", () => {
+    expect(pullBlocker({ ...base, state: "atras", behind: 3 }, "master")).toBeNull();
+  });
+
+  it("bloqueia com motivo", () => {
+    expect(pullBlocker({ ...base, state: "alterado", dirty_files: 2 }, "master")).toContain(
+      "2 arquivos alterados",
+    );
+    expect(pullBlocker({ ...base, branch: "feat/x" }, "master")).toBe(
+      "na branch feat/x, não na master",
+    );
+    expect(pullBlocker({ ...base, state: "conflito" }, "master")).toContain("conflito");
+    expect(pullBlocker(null, "master")).not.toBeNull();
   });
 });
