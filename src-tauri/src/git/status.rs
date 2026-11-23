@@ -4,9 +4,6 @@
 //! repo está em outra branch. Só um status aparece na pílula, pela prioridade
 //! conflito > rebase > alterado > atrás > em dia.
 
-// Temporário: o status passa a ser usado pela fila de fetch na T14.
-#![cfg_attr(not(test), allow(dead_code))]
-
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};

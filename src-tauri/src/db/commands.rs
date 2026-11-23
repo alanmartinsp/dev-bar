@@ -7,6 +7,7 @@ use tauri::{AppHandle, Emitter, State};
 
 use super::store::{self, Group, Repo, RepoInput};
 use super::Db;
+use crate::monitor;
 
 /// Evento emitido depois de qualquer alteração no cadastro de repos ou grupos.
 pub const REPOS_CHANGED: &str = "repos-changed";
@@ -19,6 +20,14 @@ fn with_db<T>(
     f: impl FnOnce(&Connection) -> store::Result<T>,
 ) -> Result<T, String> {
     db.with(f).map_err(|e| e.to_string())
+}
+
+/// Recalcula o status de um repo em segundo plano (com fetch), sem segurar o comando.
+fn refresh_in_background(app: &AppHandle, repo: &Repo) {
+    let (app, repo) = (app.clone(), repo.clone());
+    std::thread::spawn(move || {
+        monitor::refresh(&app, &repo, true);
+    });
 }
 
 fn changed(app: &AppHandle) {
@@ -40,6 +49,7 @@ pub fn list_repos(db: State<'_, Db>) -> Result<Vec<Repo>, String> {
 pub fn create_repo(app: AppHandle, db: State<'_, Db>, input: RepoInput) -> Result<Repo, String> {
     let repo = with_db(&db, |c| store::create_repo(c, &input))?;
     changed(&app);
+    refresh_in_background(&app, &repo);
     Ok(repo)
 }
 
@@ -52,6 +62,7 @@ pub fn update_repo(
 ) -> Result<Repo, String> {
     let repo = with_db(&db, |c| store::update_repo(c, id, &input))?;
     changed(&app);
+    refresh_in_background(&app, &repo);
     Ok(repo)
 }
 
@@ -65,6 +76,7 @@ pub fn set_pinned(app: AppHandle, db: State<'_, Db>, id: i64, pinned: bool) -> R
 #[tauri::command]
 pub fn delete_repo(app: AppHandle, db: State<'_, Db>, id: i64) -> Result<(), String> {
     with_db(&db, |c| store::delete_repo(c, id))?;
+    monitor::forget(&app, id);
     changed(&app);
     Ok(())
 }
@@ -113,6 +125,9 @@ pub fn set_setting(
     value: String,
 ) -> Result<(), String> {
     with_db(&db, |c| store::set_setting(c, &key, &value))?;
+    if key.starts_with("fetch.") {
+        monitor::reschedule(&app);
+    }
     if let Err(e) = app.emit(SETTINGS_CHANGED, &key) {
         log::error!("falha ao emitir {SETTINGS_CHANGED}: {e}");
     }

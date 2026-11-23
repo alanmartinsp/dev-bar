@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use rusqlite::{params, Connection, ErrorCode, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 
+use crate::git::status::{LastCommit, RepoStatus, State};
+
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
     #[error("este repositório já está cadastrado: {0}")]
@@ -243,10 +245,129 @@ pub fn delete_group(conn: &Connection, id: i64) -> Result<()> {
     Ok(())
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "usada pelo agendador do fetch na T14")
-)]
+/// Último status conhecido de um repo, como gravado em `repo_status`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct StoredStatus {
+    pub repo_id: i64,
+    #[serde(flatten)]
+    pub status: RepoStatus,
+    /// Quando foi o último `git fetch` (ISO 8601).
+    pub fetched_at: Option<String>,
+}
+
+/// Grava o status. Sem `fetched_at`, mantém a data do último fetch.
+pub fn save_status(
+    conn: &Connection,
+    repo_id: i64,
+    status: &RepoStatus,
+    fetched_at: Option<&str>,
+) -> Result<()> {
+    let last = status.last_commit.as_ref();
+    conn.execute(
+        "INSERT INTO repo_status (repo_id, branch, behind, dirty_files, state, last_commit_sha,
+                                  last_commit_msg, last_commit_at, fetched_at, error)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+         ON CONFLICT (repo_id) DO UPDATE SET
+            branch = excluded.branch, behind = excluded.behind,
+            dirty_files = excluded.dirty_files, state = excluded.state,
+            last_commit_sha = excluded.last_commit_sha,
+            last_commit_msg = excluded.last_commit_msg,
+            last_commit_at = excluded.last_commit_at,
+            fetched_at = COALESCE(excluded.fetched_at, repo_status.fetched_at),
+            error = excluded.error",
+        params![
+            repo_id,
+            status.branch,
+            status.behind,
+            status.dirty_files,
+            status.state.as_str(),
+            last.map(|c| &c.sha),
+            last.map(|c| &c.message),
+            last.map(|c| &c.at),
+            fetched_at,
+            status.error
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn load_statuses(conn: &Connection) -> Result<Vec<StoredStatus>> {
+    let mut stmt = conn.prepare(
+        "SELECT repo_id, branch, behind, dirty_files, state, last_commit_sha, last_commit_msg,
+                last_commit_at, fetched_at, error
+         FROM repo_status",
+    )?;
+    let rows = stmt
+        .query_map([], |r| {
+            let sha: Option<String> = r.get(5)?;
+            let state: String = r.get(4)?;
+            Ok(StoredStatus {
+                repo_id: r.get(0)?,
+                status: RepoStatus {
+                    branch: r.get(1)?,
+                    behind: r.get(2)?,
+                    dirty_files: r.get(3)?,
+                    state: State::parse(&state).unwrap_or(State::EmDia),
+                    last_commit: match sha {
+                        Some(sha) => Some(LastCommit {
+                            sha,
+                            message: r.get::<_, Option<String>>(6)?.unwrap_or_default(),
+                            at: r.get::<_, Option<String>>(7)?.unwrap_or_default(),
+                        }),
+                        None => None,
+                    },
+                    error: r.get(9)?,
+                },
+                fetched_at: r.get(8)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+/// Quantas trocas o histórico guarda.
+const MAX_SWITCHES: i64 = 200;
+
+/// Registra uma troca para o repo, que passa a ser o projeto atual.
+pub fn record_switch(conn: &Connection, repo_id: i64) -> Result<()> {
+    conn.execute(
+        "INSERT INTO recent_switches (repo_id) VALUES (?1)",
+        [repo_id],
+    )?;
+    conn.execute(
+        "DELETE FROM recent_switches WHERE id NOT IN
+            (SELECT id FROM recent_switches ORDER BY switched_at DESC, id DESC LIMIT ?1)",
+        [MAX_SWITCHES],
+    )?;
+    Ok(())
+}
+
+/// Projeto atual: o último repo aberto pela ilha.
+pub fn current_repo_id(conn: &Connection) -> Result<Option<i64>> {
+    Ok(conn
+        .query_row(
+            "SELECT repo_id FROM recent_switches ORDER BY switched_at DESC, id DESC LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+/// Repos distintos usados mais recentemente, do mais novo para o mais antigo.
+pub fn recent_repo_ids(conn: &Connection, limit: usize, exclude: Option<i64>) -> Result<Vec<i64>> {
+    let mut stmt = conn.prepare(
+        "SELECT repo_id FROM recent_switches
+         WHERE repo_id IS NOT ?1
+         GROUP BY repo_id
+         ORDER BY MAX(switched_at) DESC, MAX(id) DESC
+         LIMIT ?2",
+    )?;
+    let ids = stmt
+        .query_map(params![exclude, limit as i64], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(ids)
+}
+
 pub fn get_setting(conn: &Connection, key: &str) -> Result<Option<String>> {
     Ok(conn
         .query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| {
@@ -364,6 +485,80 @@ mod tests {
         let repo = create_repo(&conn, &i).unwrap();
         delete_group(&conn, g.id).unwrap();
         assert_eq!(get_repo(&conn, repo.id).unwrap().group_id, None);
+    }
+
+    fn status(state: State, behind: u32) -> RepoStatus {
+        RepoStatus {
+            branch: Some("main".into()),
+            behind,
+            dirty_files: 0,
+            state,
+            last_commit: Some(LastCommit {
+                sha: "a3f9c1".into(),
+                message: "fix: retry no Glue".into(),
+                at: "2026-11-19T10:00:00-03:00".into(),
+            }),
+            error: None,
+        }
+    }
+
+    #[test]
+    fn grava_e_le_o_status_mantendo_a_data_do_fetch() {
+        let (_d, conn) = conn();
+        let repo = create_repo(&conn, &input("a", "C:/r/a")).unwrap();
+        save_status(
+            &conn,
+            repo.id,
+            &status(State::Atras, 12),
+            Some("2026-11-23T10:00:00Z"),
+        )
+        .unwrap();
+        // Recalculado sem fetch: a data do último fetch continua a mesma.
+        save_status(&conn, repo.id, &status(State::EmDia, 0), None).unwrap();
+        let all = load_statuses(&conn).unwrap();
+        assert_eq!(
+            all,
+            [StoredStatus {
+                repo_id: repo.id,
+                status: status(State::EmDia, 0),
+                fetched_at: Some("2026-11-23T10:00:00Z".into()),
+            }]
+        );
+    }
+
+    #[test]
+    fn recentes_e_projeto_atual() {
+        let (_d, conn) = conn();
+        let ids: Vec<i64> = ["a", "b", "c", "d", "e"]
+            .iter()
+            .map(|n| {
+                create_repo(&conn, &input(n, &format!("C:/r/{n}")))
+                    .unwrap()
+                    .id
+            })
+            .collect();
+        for id in [ids[0], ids[1], ids[2], ids[0], ids[3], ids[4]] {
+            record_switch(&conn, id).unwrap();
+        }
+        assert_eq!(current_repo_id(&conn).unwrap(), Some(ids[4]));
+        // Distintos, do mais recente ao mais antigo, sem o atual.
+        assert_eq!(
+            recent_repo_ids(&conn, 4, Some(ids[4])).unwrap(),
+            [ids[3], ids[0], ids[2], ids[1]]
+        );
+    }
+
+    #[test]
+    fn historico_de_trocas_e_limitado() {
+        let (_d, conn) = conn();
+        let repo = create_repo(&conn, &input("a", "C:/r/a")).unwrap();
+        for _ in 0..(MAX_SWITCHES + 20) {
+            record_switch(&conn, repo.id).unwrap();
+        }
+        let n: i64 = conn
+            .query_row("SELECT COUNT(*) FROM recent_switches", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, MAX_SWITCHES);
     }
 
     #[test]

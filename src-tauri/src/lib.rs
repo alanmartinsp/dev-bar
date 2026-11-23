@@ -7,6 +7,7 @@ mod db;
 mod diagnostics;
 mod git;
 mod manager;
+mod monitor;
 mod process;
 mod switcher;
 mod window;
@@ -18,6 +19,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             db::setup(app.handle())?;
+            monitor::setup(app.handle());
             window::setup(app.handle())?;
             Ok(())
         })
@@ -43,6 +45,9 @@ pub fn run() {
             manager::open_manager,
             manager::pick_folder,
             manager::inspect_folder,
+            monitor::list_statuses,
+            monitor::refresh_repo,
+            monitor::preview_cron,
             diagnostics::frontend_log,
         ])
         .run(tauri::generate_context!())
