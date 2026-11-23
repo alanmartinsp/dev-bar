@@ -29,6 +29,11 @@ export function SettingsPanel() {
   return (
     <div className="settings">
       <section className="settings__section">
+        <h2>Ilha</h2>
+        <PositionRow current={settings["island.position"]} />
+      </section>
+
+      <section className="settings__section">
         <h2>Atalhos globais</h2>
         {SHORTCUTS.map((s) => (
           <ShortcutRow
@@ -265,5 +270,53 @@ function AutostartRow() {
         }}
       />
     </label>
+  );
+}
+
+const POSITIONS = [
+  { value: "top", label: "Topo", hint: "Centralizada no topo da tela, na horizontal." },
+  {
+    value: "right",
+    label: "Direita",
+    hint: "No meio da borda direita, na vertical. O trocador abre encostado na mesma borda.",
+  },
+];
+
+/** Posição da ilha: topo ou borda direita, aplicada na hora. */
+function PositionRow({ current }: { current: string }) {
+  const [error, setError] = useState<string | null>(null);
+  const selected = POSITIONS.find((p) => p.value === current) ?? POSITIONS[0];
+  return (
+    <div className="settings__row settings__row--stack">
+      <span className="field__label" id="island-position">
+        Posição da ilha
+      </span>
+      <div className="segmented" role="radiogroup" aria-labelledby="island-position">
+        {POSITIONS.map((p) => (
+          <button
+            key={p.value}
+            type="button"
+            role="radio"
+            aria-checked={selected.value === p.value}
+            className="segmented__item"
+            onClick={() =>
+              api
+                .setSetting("island.position", p.value)
+                .then(() => setError(null))
+                .catch((e) => setError(errorText(e)))
+            }
+          >
+            <span
+              className={`segmented__preview segmented__preview--${p.value}`}
+              aria-hidden="true"
+            >
+              <span />
+            </span>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <span className="field__hint">{error ?? selected.hint}</span>
+    </div>
   );
 }

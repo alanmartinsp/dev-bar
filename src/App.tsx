@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { onEvent, SHORTCUT_ERROR, SYNC_DONE, type SyncSummary } from "./api";
+import { api, onEvent, SHORTCUT_ERROR, SYNC_DONE, type SyncSummary } from "./api";
 import { useSettings } from "./hooks/useSettings";
 import { displayShortcut } from "./shortcutText";
-import { Pill } from "./components/Pill";
+import { HealthPill, type Anchor } from "./components/HealthPill";
 import { Switcher } from "./components/Switcher";
 import { Switching } from "./components/Switching";
 import { Notification } from "./components/Notification";
 import { useIslandSize } from "./hooks/useIslandSize";
-import { useCurrentProject } from "./hooks/useCurrentProject";
+import { useHealth } from "./hooks/useHealth";
+import { useSyncProgress } from "./hooks/useSyncProgress";
+import type { HealthCategory } from "./health";
 import {
   closeSwitcher,
   islandStatus,
@@ -25,13 +27,21 @@ function App() {
   const [shortcutError, setShortcutError] = useState<string | null>(null);
   const [lastSwitch, setLastSwitch] = useState<SwitchReport | null>(null);
   const [lastSync, setLastSync] = useState<SyncSummary | null>(null);
-  const { project, loaded } = useCurrentProject();
+  /** Filtro com que o trocador abre (clique num número da pílula). */
+  const [switcherFilter, setSwitcherFilter] = useState<HealthCategory | null>(null);
+  const health = useHealth();
+  const sync = useSyncProgress();
   const { settings } = useSettings();
   const switcherKey = displayShortcut(settings["shortcut.open_switcher"]);
+  const anchor: Anchor = settings["island.position"] === "right" ? "right" : "top";
   useIslandSize(islandRef);
 
   useEffect(() => {
-    const offMode = onEvent<Mode>(MODE_EVENT, setMode);
+    const offMode = onEvent<Mode>(MODE_EVENT, (next) => {
+      // O filtro só vale para a abertura pelo clique; o atalho abre sem filtro.
+      if (next !== "switcher") setSwitcherFilter(null);
+      setMode(next);
+    });
     const offSwitch = onEvent<SwitchReport>(SWITCHED, setLastSwitch);
     const offSync = onEvent<SyncSummary>(SYNC_DONE, setLastSync);
     const offShortcut = onEvent<string | null>(SHORTCUT_ERROR, setShortcutError);
@@ -51,19 +61,31 @@ function App() {
 
   let content;
   if (mode === "switcher") {
-    content = <Switcher onClose={() => closeSwitcher()} onSwitched={setLastSwitch} />;
+    content = (
+      <Switcher
+        initialFilter={switcherFilter}
+        onClose={() => closeSwitcher()}
+        onSwitched={setLastSwitch}
+      />
+    );
   } else if (mode === "switching" && lastSwitch) {
     content = <Switching report={lastSwitch} />;
   } else if (mode === "notification" && lastSync) {
     content = <Notification summary={lastSync} />;
   } else {
     content = (
-      <Pill
-        project={project}
-        loaded={loaded}
+      <HealthPill
+        health={health}
+        anchor={anchor}
+        sync={sync}
         shortcutError={shortcutError}
         switcherKey={switcherKey}
-        onOpen={() => setIslandMode("switcher")}
+        onOpen={(filter) => {
+          setSwitcherFilter(filter);
+          setIslandMode("switcher");
+        }}
+        onSync={() => api.syncAll().catch((e) => console.error("sync_all falhou", e))}
+        onAddRepo={() => api.openManager("add")}
       />
     );
   }

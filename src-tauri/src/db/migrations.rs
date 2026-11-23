@@ -66,6 +66,10 @@ const MIGRATIONS: &[&str] = &[
         ('fetch.max_parallel',     '4'),
         ('terminal.default',       'windows-terminal');
     "#,
+    // 2: posição da ilha (topo ou borda direita).
+    r#"
+    INSERT OR IGNORE INTO settings (key, value) VALUES ('island.position', 'top');
+    "#,
 ];
 
 #[cfg(test)]

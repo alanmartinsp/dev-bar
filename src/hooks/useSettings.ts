@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   "fetch.cron": "0 */2 * * *",
   "fetch.max_parallel": "4",
   "terminal.default": "windows-terminal",
+  "island.position": "top",
 };
 
 /** Configurações (`settings`), atualizadas a cada `settings-changed`. */

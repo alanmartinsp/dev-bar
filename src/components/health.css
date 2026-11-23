@@ -1,0 +1,199 @@
+/* Pílula de saúde: horizontal no topo, vertical (.hp--v) na borda direita */
+.hp {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 5px 0 10px;
+  border: 1px solid #2c2f36;
+  border-radius: 999px;
+  background: #000;
+  color: #f2f2f2;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.hp--v {
+  flex-direction: column;
+  width: 52px;
+  height: auto;
+  padding: 8px 0 5px;
+  border-radius: 26px;
+}
+
+.hp--alert {
+  border-color: #5a2420;
+}
+
+.hp__count {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hp--v .hp__count {
+  flex-direction: column;
+  gap: 1px;
+  width: 42px;
+  height: auto;
+  padding: 5px 0;
+  border-radius: 14px;
+}
+
+.hp__count:hover {
+  filter: brightness(1.2);
+}
+
+.hp__count--ok {
+  color: var(--ok);
+}
+
+.hp__count--info {
+  color: var(--info);
+}
+
+.hp__count--warn.hp__count--hot {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.hp__count--danger.hp__count--hot {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.hp__divider {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: #2c2f36;
+}
+
+.hp--v .hp__divider {
+  width: 24px;
+  height: 1px;
+  margin: 3px 0;
+}
+
+.hp__fetch {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.hp--v .hp__fetch {
+  font-size: 10px;
+  text-align: center;
+}
+
+.hp__fetch--error {
+  color: var(--danger);
+}
+
+.hp__sync {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-left: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: #1c1f25;
+  color: #c9cdd6;
+  cursor: pointer;
+}
+
+.hp--v .hp__sync {
+  margin: 2px 0 0;
+}
+
+.hp__sync:hover {
+  color: var(--accent);
+}
+
+/* Sincronizando: progresso no próprio contorno */
+.hp--sync {
+  gap: 10px;
+  padding: 0 16px;
+  min-width: 220px;
+  cursor: default;
+}
+
+.hp--sync.hp--v {
+  min-width: 0;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.hp--sync svg {
+  color: var(--busy);
+}
+
+.hp__sync-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hp__sync-count {
+  margin-left: auto;
+  color: var(--busy);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.hp--v .hp__sync-count {
+  margin: 0;
+  font-size: 10px;
+}
+
+.hp__bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--busy);
+  transition:
+    width 200ms,
+    height 200ms;
+}
+
+.hp--v .hp__bar {
+  top: auto;
+  width: 3px;
+}
+
+.hp__empty {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.spin {
+  animation: hp-spin 1s linear infinite;
+}
+
+@keyframes hp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

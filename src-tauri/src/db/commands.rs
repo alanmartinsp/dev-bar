@@ -7,7 +7,7 @@ use tauri::{AppHandle, Emitter, State};
 
 use super::store::{self, Group, Repo, RepoInput};
 use super::Db;
-use crate::monitor;
+use crate::{monitor, window};
 
 /// Evento emitido depois de qualquer alteração no cadastro de repos ou grupos.
 pub const REPOS_CHANGED: &str = "repos-changed";
@@ -141,6 +141,9 @@ pub fn set_setting(
     if key.starts_with("fetch.") {
         monitor::reschedule(&app);
     }
+    if key == window::POSITION_KEY {
+        window::reposition(&app);
+    }
     if let Err(e) = app.emit(SETTINGS_CHANGED, &key) {
         log::error!("falha ao emitir {SETTINGS_CHANGED}: {e}");
     }
@@ -161,6 +164,9 @@ fn validate_setting(key: &str, value: &str) -> Result<(), String> {
         "terminal.default" if value != "windows-terminal" => {
             Err("no MVP, só o Windows Terminal é suportado".into())
         }
+        k if k == window::POSITION_KEY && window::Anchor::parse(value).is_none() => {
+            Err("a posição da ilha deve ser top ou right".into())
+        }
         _ => Ok(()),
     }
 }
@@ -178,5 +184,7 @@ mod tests {
         assert!(validate_setting("fetch.max_parallel", "9").is_err());
         assert!(validate_setting("terminal.default", "windows-terminal").is_ok());
         assert!(validate_setting("terminal.default", "cmd").is_err());
+        assert!(validate_setting("island.position", "right").is_ok());
+        assert!(validate_setting("island.position", "left").is_err());
     }
 }

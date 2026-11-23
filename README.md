@@ -21,11 +21,11 @@ Os dados ficam em `%APPDATA%\dev-bar\dev-bar.db`. Desinstalar não apaga esse ar
 
 | Ação | Como |
 | --- | --- |
-| Ver o projeto atual | Encoste o mouse no topo da tela, no centro |
+| Ver a saúde dos repos | Encoste o mouse no topo da tela (centro) ou na borda direita (meio), conforme a posição escolhida em Configurações |
 | Trocar de projeto | `Ctrl+Alt+J`, digite parte do nome ou use `1–4` para os recentes |
-| Abrir o trocador pelo mouse | Clique na pílula |
+| Abrir o trocador pelo mouse | Clique na pílula; clicar num número abre já filtrado (ex.: só os atrasados, com "Pull nos N") |
 | Ações rápidas no trocador | Botões em cada linha: pull (`Ctrl+U`), VS Code, terminal (`Ctrl+T`), página do repo (`Ctrl+O`) e fixar (`Ctrl+P`) |
-| Sincronizar todos | Botão no rodapé do trocador |
+| Sincronizar todos | Botão na pílula ou no rodapé do trocador |
 | Ligar ou desligar a pílula | `Ctrl+Alt+H` ou menu da bandeja |
 | Cadastro e configurações | Menu da bandeja |
 

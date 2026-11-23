@@ -89,6 +89,8 @@ struct Inner {
     visible: bool,
     /// Área que mostra a pílula quando o cursor passa sobre ela.
     hover_zone: Option<Rect>,
+    /// Topo ou borda direita (configuração `island.position`).
+    anchor: Anchor,
     mode: Mode,
     /// Última janela de outro app em primeiro plano (HWND como inteiro), para
     /// devolver o foco quando a ilha fecha com `Esc`.
@@ -118,14 +120,16 @@ pub const SHORTCUT_ERROR_EVENT: &str = "shortcut-error";
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let win = main_window(app)?;
     platform::make_tool_window(&win)?;
-    place(&win, PILL_SIZE)?;
 
     app.manage(IslandState(Mutex::new(Inner {
         hwnd: platform::hwnd_value(&win)?,
-        hover_zone: pill_hover_zone(&win)?,
+        anchor: anchor_setting(app),
         pill_hidden: setting_is_true(app, PILL_HIDDEN_KEY),
         ..Inner::default()
     })));
+    // Tamanho inicial; a interface ajusta ao conteúdo real ao desenhar, e a
+    // área de hover acompanha.
+    place(&win, PILL_SIZE)?;
     spawn_hover_watch(app.clone());
 
     let handle = app.clone();
@@ -151,32 +155,6 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
 pub fn main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     app.get_webview_window(MAIN)
         .ok_or_else(|| tauri::Error::WindowNotFound)
-}
-
-/// Área de hover da pílula: a largura da pílula, do topo da área de trabalho
-/// até a base da pílula. Assim basta encostar o cursor no topo da tela.
-fn pill_hover_zone(win: &WebviewWindow) -> tauri::Result<Option<Rect>> {
-    let Some(monitor) = win.primary_monitor()?.or(win.current_monitor()?) else {
-        return Ok(None);
-    };
-    let area = monitor.work_area();
-    let (x, y, width, height) = top_center(
-        area.position.x,
-        area.position.y,
-        area.size.width,
-        PILL_SIZE,
-        monitor.scale_factor(),
-    );
-    Ok(Some(hover_zone(area.position.y, x, y, width, height)))
-}
-
-fn hover_zone(area_top: i32, x: i32, y: i32, width: u32, height: u32) -> Rect {
-    Rect {
-        left: x,
-        top: area_top,
-        right: x + width as i32,
-        bottom: y + height as i32,
-    }
 }
 
 /// Acompanha o cursor e mostra ou esconde a pílula conforme ele entra ou sai
@@ -351,38 +329,143 @@ pub fn set_island_size(app: AppHandle, size: IslandSize) -> Result<(), String> {
     place(&win, size).map_err(|e| e.to_string())
 }
 
-/// Redimensiona a ilha e a mantém centralizada no topo do monitor principal.
+/// Onde a ilha fica na tela (configuração `island.position`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Anchor {
+    /// Centralizada no topo.
+    #[default]
+    Top,
+    /// No meio da borda direita.
+    Right,
+}
+
+impl Anchor {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "top" => Some(Anchor::Top),
+            "right" => Some(Anchor::Right),
+            _ => None,
+        }
+    }
+}
+
+/// Chave em `settings` com a posição da ilha (`top` ou `right`).
+pub const POSITION_KEY: &str = "island.position";
+
+fn anchor_setting(app: &AppHandle) -> Anchor {
+    app.try_state::<Db>()
+        .and_then(|db| {
+            db.with(|c| store::get_setting(c, POSITION_KEY))
+                .ok()
+                .flatten()
+        })
+        .and_then(|v| Anchor::parse(&v))
+        .unwrap_or_default()
+}
+
+/// Área de trabalho do monitor em pixels físicos.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Area {
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+}
+
+/// Redimensiona a ilha e a posiciona conforme a âncora (topo ou direita).
+/// No modo pílula, atualiza também a área de hover que a faz aparecer.
 pub fn place(win: &WebviewWindow, size: IslandSize) -> tauri::Result<()> {
     let Some(monitor) = win.primary_monitor()?.or(win.current_monitor()?) else {
         return Ok(());
     };
     let scale = monitor.scale_factor();
-    let area = monitor.work_area();
-    let (x, y, width, height) = top_center(
-        area.position.x,
-        area.position.y,
-        area.size.width,
-        size,
-        scale,
-    );
+    let work = monitor.work_area();
+    let area = Area {
+        x: work.position.x,
+        y: work.position.y,
+        width: work.size.width as i32,
+        height: work.size.height as i32,
+    };
+    let app = win.app_handle();
+    let state = app.try_state::<IslandState>();
+    let (anchor, mode) = state
+        .as_ref()
+        .map(|s| {
+            let inner = s.0.lock().unwrap();
+            (inner.anchor, inner.mode)
+        })
+        .unwrap_or_default();
+
+    let (x, y, width, height) = layout(anchor, area, size, scale);
     win.set_size(PhysicalSize::new(width, height))?;
     win.set_position(PhysicalPosition::new(x, y))?;
+
+    if mode == Mode::Pill {
+        if let Some(state) = state {
+            state.0.lock().unwrap().hover_zone =
+                Some(hover_zone(anchor, area, x, y, width, height));
+        }
+    }
     Ok(())
 }
 
-/// Calcula posição e tamanho físicos da ilha, centralizada no topo da área de trabalho.
-fn top_center(
-    area_x: i32,
-    area_y: i32,
-    area_width: u32,
-    size: IslandSize,
-    scale: f64,
-) -> (i32, i32, u32, u32) {
+/// Reaplica a posição depois de mudar `island.position`, mantendo o tamanho atual.
+pub fn reposition(app: &AppHandle) {
+    let anchor = anchor_setting(app);
+    if let Some(state) = app.try_state::<IslandState>() {
+        state.0.lock().unwrap().anchor = anchor;
+    }
+    let Ok(win) = main_window(app) else { return };
+    let (Ok(size), Ok(scale)) = (win.inner_size(), win.scale_factor()) else {
+        return;
+    };
+    let logical = IslandSize {
+        width: size.width as f64 / scale,
+        height: size.height as f64 / scale,
+    };
+    if let Err(e) = place(&win, logical) {
+        log::error!("falha ao reposicionar a ilha: {e}");
+    }
+}
+
+/// Posição e tamanho físicos da ilha na área de trabalho.
+fn layout(anchor: Anchor, area: Area, size: IslandSize, scale: f64) -> (i32, i32, u32, u32) {
     let width = (size.width * scale).round() as u32;
     let height = (size.height * scale).round() as u32;
-    let x = area_x + (area_width as i32 - width as i32) / 2;
-    let y = area_y + (TOP_MARGIN * scale).round() as i32;
-    (x, y, width, height)
+    let margin = (TOP_MARGIN * scale).round() as i32;
+    match anchor {
+        Anchor::Top => (
+            area.x + (area.width - width as i32) / 2,
+            area.y + margin,
+            width,
+            height,
+        ),
+        Anchor::Right => (
+            area.x + area.width - width as i32 - margin,
+            area.y + (area.height - height as i32) / 2,
+            width,
+            height,
+        ),
+    }
+}
+
+/// Área que mostra a pílula: a própria pílula mais a faixa entre ela e a
+/// borda da tela. Assim basta encostar o cursor na borda (topo ou direita).
+fn hover_zone(anchor: Anchor, area: Area, x: i32, y: i32, width: u32, height: u32) -> Rect {
+    match anchor {
+        Anchor::Top => Rect {
+            left: x,
+            top: area.y,
+            right: x + width as i32,
+            bottom: y + height as i32,
+        },
+        Anchor::Right => Rect {
+            left: x,
+            top: y,
+            right: area.x + area.width,
+            bottom: y + height as i32,
+        },
+    }
 }
 
 #[cfg(windows)]
@@ -570,11 +653,18 @@ mod platform {
 mod tests {
     use super::*;
 
+    const FULL_HD: Area = Area {
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1040,
+    };
+
     #[test]
     fn area_de_hover_vai_do_topo_da_tela_ate_a_base_da_pilula() {
         // Pílula de 420x44 em 1920 px, 8 px abaixo do topo.
-        let (x, y, w, h) = top_center(0, 0, 1920, PILL_SIZE, 1.0);
-        let zone = hover_zone(0, x, y, w, h);
+        let (x, y, w, h) = layout(Anchor::Top, FULL_HD, PILL_SIZE, 1.0);
+        let zone = hover_zone(Anchor::Top, FULL_HD, x, y, w, h);
         assert!(zone.contains((960, 0)), "encostar no topo da tela mostra");
         assert!(zone.contains((x, 30)));
         assert!(zone.contains((x + 419, 51)), "último pixel da pílula");
@@ -585,7 +675,7 @@ mod tests {
 
     #[test]
     fn centraliza_no_topo_com_escala_100() {
-        let (x, y, w, h) = top_center(0, 0, 1920, PILL_SIZE, 1.0);
+        let (x, y, w, h) = layout(Anchor::Top, FULL_HD, PILL_SIZE, 1.0);
         assert_eq!((w, h), (420, 44));
         assert_eq!(x, (1920 - 420) / 2);
         assert_eq!(y, 8);
@@ -593,7 +683,11 @@ mod tests {
 
     #[test]
     fn centraliza_no_topo_com_escala_150() {
-        let (x, y, w, h) = top_center(0, 0, 2560, PILL_SIZE, 1.5);
+        let area = Area {
+            width: 2560,
+            ..FULL_HD
+        };
+        let (x, y, w, h) = layout(Anchor::Top, area, PILL_SIZE, 1.5);
         assert_eq!((w, h), (630, 66));
         assert_eq!(x, (2560 - 630) / 2);
         assert_eq!(y, 12);
@@ -601,9 +695,51 @@ mod tests {
 
     #[test]
     fn respeita_a_origem_da_area_de_trabalho() {
-        let (x, y, _, _) = top_center(-1920, 40, 1920, PILL_SIZE, 1.0);
+        let area = Area {
+            x: -1920,
+            y: 40,
+            ..FULL_HD
+        };
+        let (x, y, _, _) = layout(Anchor::Top, area, PILL_SIZE, 1.0);
         assert_eq!(x, -1920 + (1920 - 420) / 2);
         assert_eq!(y, 48);
+    }
+
+    #[test]
+    fn na_direita_fica_no_meio_da_borda() {
+        let pill = IslandSize {
+            width: 52.0,
+            height: 220.0,
+        };
+        let (x, y, w, h) = layout(Anchor::Right, FULL_HD, pill, 1.0);
+        assert_eq!((w, h), (52, 220));
+        assert_eq!(x, 1920 - 52 - 8, "8 px da borda direita");
+        assert_eq!(y, (1040 - 220) / 2, "centralizada na vertical");
+    }
+
+    #[test]
+    fn na_direita_a_area_de_hover_vai_ate_a_borda() {
+        let pill = IslandSize {
+            width: 52.0,
+            height: 220.0,
+        };
+        let (x, y, w, h) = layout(Anchor::Right, FULL_HD, pill, 1.0);
+        let zone = hover_zone(Anchor::Right, FULL_HD, x, y, w, h);
+        assert!(
+            zone.contains((1919, 520)),
+            "encostar na borda direita mostra"
+        );
+        assert!(zone.contains((x, y)), "canto da pílula");
+        assert!(!zone.contains((x - 1, 520)), "à esquerda da pílula");
+        assert!(!zone.contains((1919, y - 1)), "acima da pílula");
+        assert!(!zone.contains((1919, y + 220)), "abaixo da pílula");
+    }
+
+    #[test]
+    fn posicao_le_os_valores_da_configuracao() {
+        assert_eq!(Anchor::parse("top"), Some(Anchor::Top));
+        assert_eq!(Anchor::parse("right"), Some(Anchor::Right));
+        assert_eq!(Anchor::parse("left"), None);
     }
 
     /// Manual: `cargo test -- --ignored tela_cheia_agora --nocapture`.

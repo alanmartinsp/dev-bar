@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  AlertTriangle,
+  ArrowDown,
   ArrowDownToLine,
+  Check,
   CircleDot,
   Clock,
   Code2,
@@ -8,6 +11,7 @@ import {
   Folder,
   GitBranch,
   Github,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -21,9 +25,12 @@ import { fuzzyFilter } from "../fuzzy";
 import { pullBlocker, statusText } from "../statusText";
 import { useSyncProgress } from "../hooks/useSyncProgress";
 import { avatarColors, initials } from "../avatar";
+import { CATEGORY_LABEL, categoryOf, type HealthCategory } from "../health";
 import "./switcher.css";
 
 type SwitcherProps = {
+  /** Filtro inicial (clique num número da pílula de saúde). */
+  initialFilter?: HealthCategory | null;
   onClose: () => void;
   onSwitched: (report: SwitchReport) => void;
 };
@@ -33,15 +40,25 @@ const MAX_RESULTS = 8;
 
 type Section = { key: string; title: string; icon: LucideIcon; items: Project[] };
 
+/** Ícone de cada filtro por estado (mesma ordem da pílula de saúde). */
+const FILTER_ICONS: Record<HealthCategory, LucideIcon> = {
+  ok: Check,
+  atras: ArrowDown,
+  alterado: Pencil,
+  problema: AlertTriangle,
+};
+
 /**
  * Trocador de projetos (T19): busca aproximada por nome e grupo, navegação
  * por `↑`/`↓`, `Enter` abre o selecionado e `Esc` fecha. Cada linha tem ações
  * rápidas: pull (`Ctrl+U`), VS Code, terminal (`Ctrl+T`), página do repo (`Ctrl+O`)
  * e fixar (`Ctrl+P`). O rodapé tem o "Sincronizar todos".
  */
-export function Switcher({ onClose, onSwitched }: SwitcherProps) {
+export function Switcher({ initialFilter = null, onClose, onSwitched }: SwitcherProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<HealthCategory | null>(initialFilter);
+  const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [currentId, setCurrentId] = useState<number | null>(null);
   const [recentIds, setRecentIds] = useState<number[]>([]);
@@ -63,7 +80,23 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
       .catch((e) => setError(errorText(e)));
   }, []);
 
+  const counts = useMemo(() => {
+    const c: Record<HealthCategory, number> = { ok: 0, atras: 0, alterado: 0, problema: 0 };
+    for (const p of projects) {
+      const category = categoryOf(p.status);
+      if (category) c[category] += 1;
+    }
+    return c;
+  }, [projects]);
+
   const sections: Section[] = useMemo(() => {
+    if (filter) {
+      const inCategory = projects.filter((p) => categoryOf(p.status) === filter);
+      const items = query.trim()
+        ? fuzzyFilter(inCategory, query, (p) => ({ name: p.repo.name, group: p.group }))
+        : inCategory;
+      return [{ key: "filter", title: CATEGORY_LABEL[filter], icon: FILTER_ICONS[filter], items }];
+    }
     if (query.trim()) {
       const found = fuzzyFilter(projects, query, (p) => ({ name: p.repo.name, group: p.group }));
       return [
@@ -89,9 +122,12 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
       },
       { key: "current", title: "Projeto atual", icon: CircleDot, items: current },
     ];
-  }, [projects, currentId, recentIds, query]);
+  }, [projects, currentId, recentIds, query, filter]);
 
-  const recents = query.trim() ? [] : sections[0].items;
+  const recents = query.trim() || filter ? [] : sections[0].items;
+  /** Atrasados em que o pull é seguro (para o "Pull nos N"). */
+  const pullable =
+    filter === "atras" ? sections[0].items.filter((p) => !pullDisabledReason(p)) : [];
   const flat = sections.flatMap((s) => s.items);
   const active = Math.min(selected, Math.max(flat.length - 1, 0));
 
@@ -150,6 +186,33 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
   const syncAll = () => {
     setError(null);
     api.syncAll().catch((e) => setError(errorText(e)));
+  };
+
+  /** "Pull nos N": um pull seguro por vez em cada atrasado que permite. */
+  const pullAll = async (targets: Project[]) => {
+    if (bulk || targets.length === 0) return;
+    setError(null);
+    setNotice(null);
+    let commits = 0;
+    const failed: string[] = [];
+    for (const [i, project] of targets.entries()) {
+      setBulk({ done: i, total: targets.length });
+      try {
+        const result = await api.pullRepo(project.repo.id);
+        commits += result.commits;
+        setProjects((list) =>
+          list.map((p) => (p.repo.id === project.repo.id ? { ...p, status: result.status } : p)),
+        );
+      } catch (e) {
+        failed.push(`${project.repo.name}: ${errorText(e)}`);
+      }
+    }
+    setBulk(null);
+    const ok = targets.length - failed.length;
+    setNotice(
+      `${ok} ${ok === 1 ? "repo atualizado" : "repos atualizados"}, ${commits} commits trazidos.`,
+    );
+    if (failed.length) setError(failed.join("\n"));
   };
 
   const openPageFor = (project: Project | undefined) => {
@@ -219,6 +282,54 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
           {projects.length} {projects.length === 1 ? "projeto" : "projetos"}
         </span>
       </label>
+
+      <div className="sw__filters" role="group" aria-label="Filtrar por estado">
+        <button
+          type="button"
+          className="chip-f"
+          aria-pressed={filter === null}
+          onClick={() => {
+            setFilter(null);
+            setSelected(0);
+            inputRef.current?.focus();
+          }}
+        >
+          Todos {projects.length}
+        </button>
+        {(Object.keys(FILTER_ICONS) as HealthCategory[])
+          .filter((c) => counts[c] > 0 || c === filter)
+          .map((category) => {
+            const Icon = FILTER_ICONS[category];
+            return (
+              <button
+                key={category}
+                type="button"
+                className={`chip-f chip-f--${category}`}
+                aria-pressed={filter === category}
+                onClick={() => {
+                  setFilter(filter === category ? null : category);
+                  setSelected(0);
+                  inputRef.current?.focus();
+                }}
+              >
+                <Icon size={12} strokeWidth={2.4} aria-hidden="true" />
+                {CATEGORY_LABEL[category]} {counts[category]}
+              </button>
+            );
+          })}
+        {filter === "atras" && pullable.length > 0 && (
+          <button
+            type="button"
+            className="sw__bulk"
+            disabled={!!bulk}
+            title="Pull seguro (fast-forward) em cada atrasado limpo e na branch padrão"
+            onClick={() => pullAll(pullable)}
+          >
+            <ArrowDownToLine size={13} aria-hidden="true" />
+            {bulk ? `Atualizando ${bulk.done + 1}/${bulk.total}…` : `Pull nos ${pullable.length}`}
+          </button>
+        )}
+      </div>
 
       {error && <p className="sw__hint sw__hint--error">{error}</p>}
       {notice && !error && <p className="sw__hint sw__hint--ok">{notice}</p>}
