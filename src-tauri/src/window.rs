@@ -49,9 +49,9 @@ struct Inner {
     shortcut_error: Option<String>,
 }
 
-/// Atalho padrão para abrir o trocador (`Ctrl+Alt+Espaço`). Fica configurável na T28.
+/// Atalho padrão para abrir o trocador (`Ctrl+Alt+J`). Fica configurável na T28.
 fn open_switcher_shortcut() -> Shortcut {
-    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space)
+    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyJ)
 }
 
 /// Plugin de atalho global com o tratamento do atalho do trocador.
@@ -78,7 +78,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     platform::show_without_focus(&win)?;
 
     if let Err(e) = app.global_shortcut().register(open_switcher_shortcut()) {
-        let message = format!("Ctrl+Alt+Espaço indisponível: {e}");
+        let message = format!("Ctrl+Alt+J indisponível: {e}");
         log::error!("{message}");
         app.state::<IslandState>().0.lock().unwrap().shortcut_error = Some(message);
     }
