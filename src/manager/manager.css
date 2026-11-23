@@ -521,3 +521,7 @@ select {
 .field__input[aria-invalid="true"] {
   border-color: var(--danger);
 }
+
+.settings__narrow-toggle {
+  max-width: 560px;
+}

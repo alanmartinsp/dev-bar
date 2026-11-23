@@ -130,8 +130,8 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     spawn_hover_watch(app.clone());
 
     let handle = app.clone();
-    win.on_window_event(move |event| {
-        if let tauri::WindowEvent::Focused(false) = event {
+    win.on_window_event(move |event| match event {
+        tauri::WindowEvent::Focused(false) => {
             // Clique fora do trocador ou da expandida: volta para a pílula sem
             // mexer no foco, que já foi para onde o usuário clicou.
             let mode = handle.state::<IslandState>().0.lock().unwrap().mode;
@@ -139,6 +139,12 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
                 set_mode(&handle, Mode::Pill, false);
             }
         }
+        tauri::WindowEvent::CloseRequested { api, .. } => {
+            // A ilha não fecha com Alt+F4: só "Sair", na bandeja, encerra o app.
+            api.prevent_close();
+            set_mode(&handle, Mode::Pill, true);
+        }
+        _ => {}
     });
     Ok(())
 }

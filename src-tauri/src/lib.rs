@@ -13,6 +13,7 @@ mod process;
 mod project;
 mod shortcuts;
 mod switcher;
+mod tray;
 mod window;
 
 use tauri::Manager;
@@ -20,15 +21,30 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Precisa ser o primeiro plugin: abrir o app de novo só traz a janela
+        // de cadastro, sem criar uma segunda pílula.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(e) = manager::open(&app, "repos") {
+                    log::error!("falha ao abrir o cadastro: {e}");
+                }
+            });
+        }))
         .plugin(shortcuts::plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
         .setup(|app| {
             db::setup(app.handle())?;
             app.manage(actions::SyncState::default());
             monitor::setup(app.handle());
             window::setup(app.handle())?;
             shortcuts::setup(app.handle());
+            tray::setup(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -62,6 +78,8 @@ pub fn run() {
             monitor::preview_cron,
             project::current_project,
             project::switcher_data,
+            tray::get_autostart,
+            tray::set_autostart,
             diagnostics::frontend_log,
         ])
         .run(tauri::generate_context!())

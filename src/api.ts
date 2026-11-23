@@ -96,6 +96,8 @@ export const api = {
   openRepoPage: (id: number) => invoke<string>("open_repo_page", { id }),
   setShortcut: (action: "open_switcher" | "toggle_pill", accel: string) =>
     invoke<void>("set_shortcut", { action, accel }),
+  getAutostart: () => invoke<boolean>("get_autostart"),
+  setAutostart: (enabled: boolean) => invoke<void>("set_autostart", { enabled }),
 };
 
 /** Escuta um evento do núcleo e devolve a função para parar de escutar. */

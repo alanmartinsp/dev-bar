@@ -55,6 +55,11 @@ export function SettingsPanel() {
       </section>
 
       <section className="settings__section">
+        <h2>Inicialização</h2>
+        <AutostartRow />
+      </section>
+
+      <section className="settings__section">
         <h2>Terminal</h2>
         <label className="field settings__narrow">
           <span className="field__label">Terminal padrão</span>
@@ -219,6 +224,43 @@ function ParallelRow({ current }: { current: string }) {
       <span className="field__hint">
         {error ?? "De 1 a 8. Menos paralelismo pesa menos na máquina."}
       </span>
+    </label>
+  );
+}
+
+/** Iniciar junto com o Windows (T31). */
+function AutostartRow() {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api
+      .getAutostart()
+      .then(setEnabled)
+      .catch((e) => setError(errorText(e)));
+  }, []);
+
+  return (
+    <label className="toggle settings__narrow-toggle">
+      <span>
+        <span className="toggle__title">Iniciar com o Windows</span>
+        <span className="toggle__hint">
+          {error ?? "O dev-bar abre sozinho ao entrar no Windows e fica na bandeja."}
+        </span>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={!!enabled}
+        disabled={enabled === null}
+        onChange={(e) => {
+          const next = e.target.checked;
+          api
+            .setAutostart(next)
+            .then(() => setEnabled(next))
+            .catch((err) => setError(errorText(err)));
+        }}
+      />
     </label>
   );
 }
