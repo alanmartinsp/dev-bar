@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Pill } from "./components/Pill";
+import { Expanded } from "./components/Expanded";
 import { Switcher } from "./components/Switcher";
 import { useIslandSize } from "./hooks/useIslandSize";
 import { useCurrentProject } from "./hooks/useCurrentProject";
-import { closeSwitcher, islandStatus, MODE_EVENT, type Mode } from "./core";
+import { closeSwitcher, islandStatus, MODE_EVENT, setIslandMode, type Mode } from "./core";
 import "./App.css";
 
 function App() {
@@ -27,13 +28,25 @@ function App() {
     };
   }, []);
 
+  let content;
+  if (mode === "switcher") {
+    content = <Switcher onClose={() => closeSwitcher()} onSwitched={() => {}} />;
+  } else if (mode === "expanded" && project) {
+    content = <Expanded project={project} />;
+  } else {
+    content = (
+      <Pill
+        project={project}
+        loaded={loaded}
+        shortcutError={shortcutError}
+        onOpen={() => setIslandMode("expanded")}
+      />
+    );
+  }
+
   return (
     <div className="island" ref={islandRef}>
-      {mode === "switcher" ? (
-        <Switcher onClose={() => closeSwitcher()} onSwitched={() => {}} />
-      ) : (
-        <Pill project={project} loaded={loaded} shortcutError={shortcutError} />
-      )}
+      {content}
     </div>
   );
 }

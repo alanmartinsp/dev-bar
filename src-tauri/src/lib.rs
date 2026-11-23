@@ -27,6 +27,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             window::set_island_size,
             window::close_switcher,
+            window::set_island_mode,
             window::island_status,
             switcher::open_vscode,
             switcher::open_terminal,

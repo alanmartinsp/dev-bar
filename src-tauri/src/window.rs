@@ -32,12 +32,28 @@ pub const PILL_SIZE: IslandSize = IslandSize {
     height: 44.0,
 };
 
-/// Modo da ilha controlado pelo núcleo.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+/// Modo da ilha controlado pelo núcleo. A pílula é o repouso; os outros
+/// modos mantêm a ilha visível independentemente do cursor.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
+    #[default]
     Pill,
+    /// Contexto do projeto atual e ações (clique na pílula).
+    Expanded,
+    /// Trocador de projetos (atalho global).
     Switcher,
+    /// Resultado de uma troca de projeto.
+    Switching,
+    /// Resumo do "Sincronizar todos".
+    Notification,
+}
+
+impl Mode {
+    /// Modos que recebem teclado e fecham quando a ilha perde o foco.
+    fn interactive(self) -> bool {
+        matches!(self, Mode::Expanded | Mode::Switcher)
+    }
 }
 
 /// Intervalo de leitura da posição do cursor para mostrar a pílula.
@@ -73,8 +89,9 @@ struct Inner {
     visible: bool,
     /// Área que mostra a pílula quando o cursor passa sobre ela.
     hover_zone: Option<Rect>,
-    switcher_open: bool,
-    /// Janela que estava em primeiro plano antes de o trocador abrir (HWND como inteiro).
+    mode: Mode,
+    /// Última janela de outro app em primeiro plano (HWND como inteiro), para
+    /// devolver o foco quando a ilha fecha com `Esc`.
     previous_foreground: Option<isize>,
     /// Erro ao registrar o atalho global, mostrado na pílula.
     shortcut_error: Option<String>,
@@ -122,9 +139,12 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let handle = app.clone();
     win.on_window_event(move |event| {
         if let tauri::WindowEvent::Focused(false) = event {
-            // Clique fora do trocador: volta para a pílula sem mexer no foco,
-            // que já foi para onde o usuário clicou.
-            close_switcher_inner(&handle, false);
+            // Clique fora do trocador ou da expandida: volta para a pílula sem
+            // mexer no foco, que já foi para onde o usuário clicou.
+            let mode = handle.state::<IslandState>().0.lock().unwrap().mode;
+            if mode.interactive() {
+                set_mode(&handle, Mode::Pill, false);
+            }
         }
     });
     Ok(())
@@ -162,7 +182,7 @@ fn hover_zone(area_top: i32, x: i32, y: i32, width: u32, height: u32) -> Rect {
 }
 
 /// Acompanha o cursor e mostra ou esconde a pílula conforme ele entra ou sai
-/// da área dela. Com o trocador aberto, a ilha fica sempre visível.
+/// da área dela. Fora do modo pílula, a ilha fica sempre visível.
 fn spawn_hover_watch(app: AppHandle) {
     std::thread::spawn(move || {
         let mut outside_since: Option<Instant> = None;
@@ -170,7 +190,10 @@ fn spawn_hover_watch(app: AppHandle) {
             std::thread::sleep(HOVER_POLL);
             let state = app.state::<IslandState>();
             let mut inner = state.0.lock().unwrap();
-            if inner.switcher_open {
+            if let Some(fg) = platform::foreground_window().filter(|h| *h != inner.hwnd) {
+                inner.previous_foreground = Some(fg);
+            }
+            if inner.mode != Mode::Pill {
                 outside_since = None;
                 continue;
             }
@@ -196,62 +219,65 @@ fn spawn_hover_watch(app: AppHandle) {
     });
 }
 
-/// Abre o trocador: guarda a janela ativa, ativa a ilha e avisa a interface.
-fn open_switcher(app: &AppHandle) -> tauri::Result<()> {
-    let win = main_window(app)?;
-    {
+/// Muda o modo da ilha e avisa a interface.
+///
+/// - Fora do modo pílula a ilha fica visível; trocador e expandida também
+///   recebem o foco do teclado.
+/// - Voltando para a pílula com `restore_focus`, o foco volta para a janela
+///   que estava ativa antes (é o caso do `Esc`).
+pub fn set_mode(app: &AppHandle, mode: Mode, restore_focus: bool) {
+    let (hwnd, previous) = {
         let state = app.state::<IslandState>();
         let mut inner = state.0.lock().unwrap();
-        if !inner.switcher_open {
-            let current = platform::foreground_window();
-            let ours = inner.hwnd;
-            inner.previous_foreground = current.filter(|h| *h != ours);
-            inner.switcher_open = true;
-        }
-        if !inner.visible {
+        inner.mode = mode;
+        if mode != Mode::Pill && !inner.visible {
             platform::show_no_activate(inner.hwnd);
             inner.visible = true;
         }
+        (inner.hwnd, inner.previous_foreground)
+    };
+    if let Err(e) = app.emit(MODE_EVENT, mode) {
+        log::error!("falha ao emitir {MODE_EVENT}: {e}");
     }
-    app.emit(MODE_EVENT, Mode::Switcher)?;
-    // O atalho global torna o dev-bar o processo em primeiro plano, o que
-    // permite ao Windows aceitar a ativação da ilha.
-    platform::activate(&win)?;
+    if mode.interactive() {
+        // O atalho global (ou o clique) torna o dev-bar o processo em primeiro
+        // plano, o que permite ao Windows aceitar a ativação da ilha.
+        if let Ok(win) = main_window(app) {
+            if let Err(e) = platform::activate(&win) {
+                log::error!("falha ao ativar a ilha: {e}");
+            }
+        }
+    } else if mode == Mode::Pill && restore_focus {
+        if let Some(prev) = previous.filter(|p| *p != hwnd) {
+            platform::restore_foreground(prev);
+        }
+    }
+}
+
+/// Abre o trocador (atalho global ou botão na expandida).
+fn open_switcher(app: &AppHandle) -> tauri::Result<()> {
+    set_mode(app, Mode::Switcher, false);
     Ok(())
 }
 
-/// Fecha o trocador e volta para a pílula. Com `restore_focus`, devolve o
-/// foco para a janela que estava ativa antes de o trocador abrir.
-fn close_switcher_inner(app: &AppHandle, restore_focus: bool) {
-    let previous = {
-        let state = app.state::<IslandState>();
-        let mut inner = state.0.lock().unwrap();
-        if !inner.switcher_open {
-            return;
-        }
-        inner.switcher_open = false;
-        inner.previous_foreground.take()
-    };
-    if let Err(e) = app.emit(MODE_EVENT, Mode::Pill) {
-        log::error!("falha ao emitir {MODE_EVENT}: {e}");
-    }
-    if restore_focus {
-        if let Some(hwnd) = previous {
-            platform::restore_foreground(hwnd);
-        }
-    }
-}
-
-/// Volta para a pílula depois de uma troca, sem mexer no foco (que já foi
-/// para o VS Code do repo escolhido).
+/// Volta para a pílula sem mexer no foco (ex.: depois de uma troca, quando o
+/// foco já foi para o VS Code do repo escolhido).
 pub fn back_to_pill(app: &AppHandle) {
-    close_switcher_inner(app, false);
+    set_mode(app, Mode::Pill, false);
 }
 
-/// `Esc` no trocador: volta para a pílula e devolve o foco à janela anterior.
+/// Pedido da interface para mudar de modo: `expanded` (clique na pílula),
+/// `switcher` (botão "Trocar projeto") ou `pill` (fechar; com `Esc`,
+/// `restore_focus` devolve o foco à janela anterior).
+#[tauri::command]
+pub fn set_island_mode(app: AppHandle, mode: Mode, restore_focus: Option<bool>) {
+    set_mode(&app, mode, restore_focus.unwrap_or(false));
+}
+
+/// `Esc`: volta para a pílula e devolve o foco à janela anterior.
 #[tauri::command]
 pub fn close_switcher(app: AppHandle) {
-    close_switcher_inner(&app, true);
+    set_mode(&app, Mode::Pill, true);
 }
 
 /// Modo atual e erro do atalho, para a interface se sincronizar ao carregar.
@@ -265,11 +291,7 @@ pub struct IslandStatus {
 pub fn island_status(state: tauri::State<'_, IslandState>) -> IslandStatus {
     let inner = state.0.lock().unwrap();
     IslandStatus {
-        mode: if inner.switcher_open {
-            Mode::Switcher
-        } else {
-            Mode::Pill
-        },
+        mode: inner.mode,
         shortcut_error: inner.shortcut_error.clone(),
     }
 }
