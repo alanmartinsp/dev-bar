@@ -63,6 +63,20 @@ body,
   border-color: #8ab4ff;
 }
 
+.switcher__add {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px dashed #3a3f49;
+  border-radius: 12px;
+  background: transparent;
+  color: #8ab4ff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .switcher__hint {
   margin: 10px 4px 2px;
   color: var(--muted);

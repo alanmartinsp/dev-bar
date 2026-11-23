@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissões mínimas: a interface só chama os comandos do próprio app e escuta eventos.",
-  "windows": ["main"],
+  "description": "Permissões mínimas: as janelas só chamam os comandos do próprio app e escutam eventos. Diálogos e demais recursos do sistema são usados pelo núcleo em Rust.",
+  "windows": ["main", "manager"],
   "permissions": ["core:default"]
 }

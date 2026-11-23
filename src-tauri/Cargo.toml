@@ -24,6 +24,7 @@ serde_json = "1"
 log = "0.4"
 thiserror = "2"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
+tauri-plugin-dialog = "2"
 
 
 [target.'cfg(windows)'.dependencies]
@@ -38,3 +39,12 @@ tauri-plugin-global-shortcut = "2"
 
 [dev-dependencies]
 tempfile = "3"
+
+# Build de desenvolvimento enxuto: dependências sem informações de depuração
+# (ninguém depura o código delas) e o app só com tabelas de linhas, o que
+# mantém stack traces legíveis e reduz a pasta target em vários GB.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

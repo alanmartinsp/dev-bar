@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { api } from "../api";
 import { devRepos, switchTo, type DevRepos, type SwitchReport } from "../core";
 
 type SwitcherProps = {
@@ -73,6 +74,9 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
           ))}
         </ol>
       )}
+      <button className="switcher__add" onClick={() => api.openManager("add")}>
+        + Adicionar repositório
+      </button>
     </div>
   );
 }

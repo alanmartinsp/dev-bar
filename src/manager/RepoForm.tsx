@@ -1,0 +1,145 @@
+import { useState } from "react";
+import { api, errorText, type FolderInfo, type Group, type Repo, type RepoInput } from "../api";
+
+/** O formulário edita um repo existente ou cadastra uma pasta recém-validada. */
+export type FormTarget = { kind: "new"; info: FolderInfo } | { kind: "edit"; repo: Repo };
+
+type RepoFormProps = {
+  target: FormTarget;
+  groups: Group[];
+  /** Chamado ao salvar (com o repo salvo) ou cancelar (`null`). */
+  onDone: (repo: Repo | null) => void;
+};
+
+const BRANCHES = ["main", "master"];
+
+function initialInput(target: FormTarget): RepoInput {
+  if (target.kind === "edit") {
+    const { id: _id, created_at: _created, ...input } = target.repo;
+    return input;
+  }
+  const { info } = target;
+  return {
+    name: info.name,
+    path: info.path,
+    remote_url: info.remote_url,
+    group_id: null,
+    default_branch: info.default_branch ?? "main",
+    pinned: false,
+  };
+}
+
+export function RepoForm({ target, groups, onDone }: RepoFormProps) {
+  const [input, setInput] = useState<RepoInput>(() => initialInput(target));
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const detected = target.kind === "new" ? target.info.default_branch : null;
+  const branchOptions = Array.from(new Set([...BRANCHES, input.default_branch]));
+  const set = <K extends keyof RepoInput>(key: K, value: RepoInput[K]) =>
+    setInput((prev) => ({ ...prev, [key]: value }));
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      const saved =
+        target.kind === "edit"
+          ? await api.updateRepo(target.repo.id, input)
+          : await api.createRepo(input);
+      onDone(saved);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form className="repo-form" onSubmit={save}>
+      <p className="repo-form__kicker">{target.kind === "new" ? "Novo cadastro" : "Editando"}</p>
+      <h2 className="repo-form__title">{input.name || "—"}</h2>
+
+      <label className="field">
+        <span className="field__label">Pasta do repositório</span>
+        <input className="field__input field__input--mono" value={input.path} readOnly />
+      </label>
+      <div className="repo-form__chips">
+        {target.kind === "new" && <span className="chip chip--ok">✓ repositório git</span>}
+        <span className="chip">origin: {input.remote_url ?? "sem remoto"}</span>
+        {detected && <span className="chip">branch padrão detectada: {detected}</span>}
+      </div>
+
+      <div className="repo-form__row">
+        <label className="field">
+          <span className="field__label">Nome de exibição</span>
+          <input
+            className="field__input field__input--mono"
+            value={input.name}
+            onChange={(e) => set("name", e.target.value)}
+            required
+          />
+        </label>
+        <label className="field">
+          <span className="field__label">Grupo</span>
+          <select
+            className="field__input"
+            value={input.group_id ?? ""}
+            onChange={(e) => set("group_id", e.target.value ? Number(e.target.value) : null)}
+          >
+            <option value="">Sem grupo</option>
+            {groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span className="field__label">Branch padrão</span>
+          <select
+            className="field__input field__input--mono"
+            value={input.default_branch}
+            onChange={(e) => set("default_branch", e.target.value)}
+          >
+            {branchOptions.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <label className="toggle">
+        <span>
+          <span className="toggle__title">Fixar no trocador</span>
+          <span className="toggle__hint">Aparece em "Fixados" mesmo sem uso recente</span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={input.pinned}
+          onChange={(e) => set("pinned", e.target.checked)}
+        />
+      </label>
+
+      {error && (
+        <p className="mgr__error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <footer className="repo-form__footer">
+        <span className="repo-form__note">Salvo em dev-bar.db (SQLite local)</span>
+        <button type="button" className="btn" onClick={() => onDone(null)}>
+          Cancelar
+        </button>
+        <button type="submit" className="btn btn--primary" disabled={saving}>
+          {target.kind === "new" ? "Cadastrar" : "Salvar"}
+        </button>
+      </footer>
+    </form>
+  );
+}

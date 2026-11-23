@@ -4,7 +4,9 @@
 //! aqui, exposto por comandos IPC e devolvido por eventos.
 
 mod db;
+mod diagnostics;
 mod git;
+mod manager;
 mod process;
 mod switcher;
 mod window;
@@ -13,6 +15,7 @@ mod window;
 pub fn run() {
     tauri::Builder::default()
         .plugin(window::shortcut_plugin())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             db::setup(app.handle())?;
             window::setup(app.handle())?;
@@ -37,6 +40,10 @@ pub fn run() {
             db::commands::delete_group,
             db::commands::get_settings,
             db::commands::set_setting,
+            manager::open_manager,
+            manager::pick_folder,
+            manager::inspect_folder,
+            diagnostics::frontend_log,
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o dev-bar");
