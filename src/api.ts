@@ -92,6 +92,7 @@ export const api = {
   previewCron: (expr: string) => invoke<string[]>("preview_cron", { expr }),
   pullRepo: (id: number) => invoke<{ commits: number; status: StoredStatus }>("pull_repo", { id }),
   syncAll: () => invoke<SyncSummary>("sync_all"),
+  openRepoPage: (id: number) => invoke<string>("open_repo_page", { id }),
 };
 
 /** Escuta um evento do núcleo e devolve a função para parar de escutar. */

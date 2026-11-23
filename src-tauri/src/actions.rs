@@ -10,6 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::db::store::{self, Repo, StoredStatus};
 use crate::db::Db;
 use crate::git::pull::{self, Blocked};
+use crate::git::remote;
 use crate::monitor;
 use crate::window::{self, Mode};
 
@@ -210,4 +211,21 @@ mod tests {
         );
         assert_eq!(s.items.len(), 5);
     }
+}
+
+/// Abre no navegador a página do repositório (GitHub, Azure DevOps...),
+/// montada a partir do remoto `origin` (T27).
+#[tauri::command]
+pub fn open_repo_page(app: AppHandle, id: i64) -> Result<String, String> {
+    let repo = app
+        .state::<Db>()
+        .with(|c| store::get_repo(c, id))
+        .map_err(|e| e.to_string())?;
+    let remote = repo
+        .remote_url
+        .ok_or("o repositório não tem remoto origin cadastrado")?;
+    let url = remote::web_url(&remote)
+        .ok_or_else(|| format!("não sei abrir este remoto no navegador: {remote}"))?;
+    tauri_plugin_opener::open_url(&url, None::<&str>).map_err(|e| e.to_string())?;
+    Ok(url)
 }

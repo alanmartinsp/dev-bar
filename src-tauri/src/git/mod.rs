@@ -2,6 +2,7 @@
 
 pub mod inspect;
 pub mod pull;
+pub mod remote;
 pub mod status;
 #[cfg(test)]
 pub mod testutil;

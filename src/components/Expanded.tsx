@@ -10,7 +10,7 @@ type ExpandedProps = {
 
 /**
  * Ilha expandida (T17): contexto do projeto atual e ações rápidas.
- * Abrir repositório chega na T27.
+ * Pull (T24), Abrir repositório (T27) e Sincronizar todos (T25).
  */
 export function Expanded({ project }: ExpandedProps) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -104,7 +104,12 @@ export function Expanded({ project }: ExpandedProps) {
         <button className="action" onClick={() => run(openTerminal(repo.path))}>
           <span aria-hidden="true">&gt;_</span>Terminal
         </button>
-        <button className="action" disabled title="Chega no marco 4">
+        <button
+          className="action"
+          disabled={!repo.remote_url}
+          title={repo.remote_url ?? "O repositório não tem remoto origin"}
+          onClick={() => run(api.openRepoPage(repo.id))}
+        >
           <span aria-hidden="true">↗</span>Abrir repositório
         </button>
       </div>

@@ -21,6 +21,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(window::shortcut_plugin())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             db::setup(app.handle())?;
             app.manage(actions::SyncState::default());
@@ -52,6 +53,7 @@ pub fn run() {
             manager::inspect_folder,
             actions::pull_repo,
             actions::sync_all,
+            actions::open_repo_page,
             monitor::list_statuses,
             monitor::refresh_repo,
             monitor::preview_cron,
