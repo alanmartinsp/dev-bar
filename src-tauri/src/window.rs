@@ -195,12 +195,19 @@ fn spawn_hover_watch(app: AppHandle) {
                     (Some(zone), Some(pos)) => zone.contains(pos),
                     _ => false,
                 };
-            if inside {
+            // Tela cheia (T30) só é consultada quando a pílula apareceria ou já
+            // está visível: sem custo enquanto o cursor está longe do topo.
+            let fullscreen = (inside || inner.visible) && platform::fullscreen_active();
+            if inside && !fullscreen {
                 outside_since = None;
                 if !inner.visible {
                     platform::show_no_activate(inner.hwnd);
                     inner.visible = true;
                 }
+            } else if inner.visible && fullscreen {
+                platform::hide(inner.hwnd);
+                inner.visible = false;
+                outside_since = None;
             } else if inner.visible {
                 let since = *outside_since.get_or_insert_with(Instant::now);
                 if since.elapsed() >= HIDE_DELAY {
@@ -376,11 +383,18 @@ fn top_center(
 #[cfg(windows)]
 mod platform {
     use tauri::WebviewWindow;
-    use windows::Win32::Foundation::{HWND, POINT};
+    use windows::Win32::Foundation::{HWND, POINT, RECT};
+    use windows::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
+    use windows::Win32::UI::Shell::{
+        SHQueryUserNotificationState, QUNS_BUSY, QUNS_PRESENTATION_MODE,
+        QUNS_RUNNING_D3D_FULL_SCREEN,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, IsIconic, IsWindow,
-        SetForegroundWindow, SetWindowLongPtrW, ShowWindow, ShowWindowAsync, GWL_EXSTYLE, SW_HIDE,
-        SW_RESTORE, SW_SHOWNOACTIVATE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+        GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
+        IsIconic, IsWindow, SetForegroundWindow, SetWindowLongPtrW, ShowWindow, ShowWindowAsync,
+        GWL_EXSTYLE, SW_HIDE, SW_RESTORE, SW_SHOWNOACTIVATE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
     };
 
     fn from_value(value: isize) -> HWND {
@@ -436,6 +450,56 @@ mod platform {
         (!hwnd.0.is_null()).then_some(hwnd.0 as isize)
     }
 
+    /// Há um app em tela cheia (vídeo, apresentação, jogo)?
+    ///
+    /// Usa o estado de notificações do Windows e, como reforço, compara a
+    /// janela em primeiro plano com o monitor inteiro. Janela só maximizada
+    /// não conta: ela deixa a barra de tarefas (ou as bordas) de fora.
+    pub fn fullscreen_active() -> bool {
+        // SAFETY: consulta sem parâmetros de entrada.
+        if let Ok(state) = unsafe { SHQueryUserNotificationState() } {
+            if state == QUNS_BUSY
+                || state == QUNS_RUNNING_D3D_FULL_SCREEN
+                || state == QUNS_PRESENTATION_MODE
+            {
+                return true;
+            }
+        }
+        // SAFETY: chamadas Win32 com a janela em primeiro plano atual; se ela
+        // sumir no meio do caminho, as chamadas apenas falham.
+        unsafe {
+            let fg = GetForegroundWindow();
+            if fg.0.is_null() || is_shell_window(fg) {
+                return false;
+            }
+            let mut rect = RECT::default();
+            if GetWindowRect(fg, &mut rect).is_err() {
+                return false;
+            }
+            let monitor = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
+            let mut info = MONITORINFO {
+                cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
+            if !GetMonitorInfoW(monitor, &mut info).as_bool() {
+                return false;
+            }
+            let m = info.rcMonitor;
+            rect.left == m.left
+                && rect.top == m.top
+                && rect.right == m.right
+                && rect.bottom == m.bottom
+        }
+    }
+
+    /// Área de trabalho e barra de tarefas também ocupam o monitor inteiro.
+    unsafe fn is_shell_window(hwnd: HWND) -> bool {
+        let mut buf = [0u16; 64];
+        let n = unsafe { GetClassNameW(hwnd, &mut buf) };
+        let class = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
+        matches!(class.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd")
+    }
+
     /// Traz a ilha para o primeiro plano com foco de teclado.
     pub fn activate(win: &WebviewWindow) -> tauri::Result<()> {
         let hwnd = win.hwnd()?;
@@ -486,6 +550,10 @@ mod platform {
         None
     }
 
+    pub fn fullscreen_active() -> bool {
+        false
+    }
+
     pub fn activate(win: &WebviewWindow) -> tauri::Result<()> {
         win.set_focus()
     }
@@ -531,6 +599,13 @@ mod tests {
         let (x, y, _, _) = top_center(-1920, 40, 1920, PILL_SIZE, 1.0);
         assert_eq!(x, -1920 + (1920 - 420) / 2);
         assert_eq!(y, 48);
+    }
+
+    /// Manual: `cargo test -- --ignored tela_cheia_agora --nocapture`.
+    #[test]
+    #[ignore]
+    fn tela_cheia_agora() {
+        println!("tela cheia agora: {}", platform::fullscreen_active());
     }
 
     #[test]
