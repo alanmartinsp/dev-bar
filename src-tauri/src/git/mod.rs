@@ -1,6 +1,7 @@
 //! Repos e git: chamadas ao `git` instalado, status e fetch dos repos.
 
 pub mod inspect;
+pub mod status;
 #[cfg(test)]
 pub mod testutil;
 
