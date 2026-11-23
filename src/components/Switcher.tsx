@@ -42,16 +42,18 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
   const sections: Section[] = useMemo(() => {
     const byId = new Map(projects.map((p) => [p.repo.id, p]));
     const recents = recentIds.flatMap((id) => byId.get(id) ?? []);
-    const others = projects.filter(
-      (p) => p.repo.id !== currentId && !recentIds.includes(p.repo.id),
-    );
+    const rest = projects.filter((p) => p.repo.id !== currentId && !recentIds.includes(p.repo.id));
+    // Fixados aparecem sempre, mas sem repetir os que já estão nos recentes.
+    const pinned = rest.filter((p) => p.repo.pinned);
+    const others = rest.filter((p) => !p.repo.pinned);
     if (query.trim()) {
       const found = fuzzyFilter(projects, query, (p) => ({ name: p.repo.name, group: p.group }));
       return [{ title: "Resultados", items: found.slice(0, MAX_RESULTS) }];
     }
     return [
       { title: "Recentes", items: recents },
-      { title: recents.length ? "Outros projetos" : "Projetos", items: others },
+      { title: "Fixados", items: pinned },
+      { title: recents.length || pinned.length ? "Outros projetos" : "Projetos", items: others },
     ];
   }, [projects, currentId, recentIds, query]);
 
@@ -69,7 +71,28 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
       .finally(() => setBusy(false));
   };
 
+  /** Fixa ou desafixa; a mudança vale também na tela de cadastro. */
+  const togglePin = (project: Project | undefined) => {
+    if (!project) return;
+    const pinned = !project.repo.pinned;
+    api
+      .setPinned(project.repo.id, pinned)
+      .then(() =>
+        setProjects((list) =>
+          list.map((p) =>
+            p.repo.id === project.repo.id ? { ...p, repo: { ...p.repo, pinned } } : p,
+          ),
+        ),
+      )
+      .catch((e) => setError(errorText(e)));
+  };
+
   const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.ctrlKey && e.key.toLowerCase() === "p") {
+      e.preventDefault();
+      togglePin(flat[active]);
+      return;
+    }
     // Com a busca vazia, `1–4` abrem os recentes direto; com texto, são digitados.
     if (query === "" && /^[1-4]$/.test(e.key)) {
       const recent = recents[Number(e.key) - 1];
@@ -149,6 +172,21 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
                       <span className="switcher__name">{project.repo.name}</span>
                       <span className="switcher__group">{project.group ?? ""}</span>
                       <span className={`switcher__status tone-${text.tone}`}>{text.short}</span>
+                      <button
+                        type="button"
+                        className="switcher__pin"
+                        aria-pressed={project.repo.pinned}
+                        aria-label={project.repo.pinned ? "Desafixar" : "Fixar"}
+                        title={`${project.repo.pinned ? "Desafixar" : "Fixar"} (Ctrl+P)`}
+                        tabIndex={-1}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          togglePin(project);
+                          inputRef.current?.focus();
+                        }}
+                      >
+                        {project.repo.pinned ? "★" : "☆"}
+                      </button>
                     </li>
                   );
                 })}
