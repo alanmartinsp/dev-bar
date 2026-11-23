@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { onEvent } from "./api";
+import { onEvent, SYNC_DONE, type SyncSummary } from "./api";
 import { Pill } from "./components/Pill";
 import { Expanded } from "./components/Expanded";
 import { Switcher } from "./components/Switcher";
 import { Switching } from "./components/Switching";
+import { Notification } from "./components/Notification";
 import { useIslandSize } from "./hooks/useIslandSize";
 import { useCurrentProject } from "./hooks/useCurrentProject";
 import {
@@ -22,12 +23,14 @@ function App() {
   const [mode, setMode] = useState<Mode>("pill");
   const [shortcutError, setShortcutError] = useState<string | null>(null);
   const [lastSwitch, setLastSwitch] = useState<SwitchReport | null>(null);
+  const [lastSync, setLastSync] = useState<SyncSummary | null>(null);
   const { project, loaded } = useCurrentProject();
   useIslandSize(islandRef);
 
   useEffect(() => {
     const offMode = onEvent<Mode>(MODE_EVENT, setMode);
     const offSwitch = onEvent<SwitchReport>(SWITCHED, setLastSwitch);
+    const offSync = onEvent<SyncSummary>(SYNC_DONE, setLastSync);
     islandStatus()
       .then((s) => {
         setMode(s.mode);
@@ -37,6 +40,7 @@ function App() {
     return () => {
       offMode();
       offSwitch();
+      offSync();
     };
   }, []);
 
@@ -47,6 +51,8 @@ function App() {
     content = <Expanded project={project} />;
   } else if (mode === "switching" && lastSwitch) {
     content = <Switching report={lastSwitch} />;
+  } else if (mode === "notification" && lastSync) {
+    content = <Notification summary={lastSync} />;
   } else {
     content = (
       <Pill

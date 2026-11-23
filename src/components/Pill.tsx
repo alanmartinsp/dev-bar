@@ -1,4 +1,5 @@
 import type { Project } from "../api";
+import { useSyncProgress } from "../hooks/useSyncProgress";
 import { statusText } from "../statusText";
 
 type PillProps = {
@@ -11,6 +12,7 @@ type PillProps = {
 
 /** Pílula em repouso: projeto, branch e status do projeto atual. */
 export function Pill({ project, loaded, shortcutError, onOpen }: PillProps) {
+  const sync = useSyncProgress();
   if (!project) {
     return (
       <div className="pill" role="status">
@@ -23,8 +25,15 @@ export function Pill({ project, loaded, shortcutError, onOpen }: PillProps) {
 
   const text = statusText(project.status, project.repo.default_branch);
   const branch = project.status?.branch ?? "—";
-  const short = shortcutError ? "atalho indisponível" : text.short;
-  const tone = shortcutError ? "danger" : text.tone;
+  let short = text.short;
+  let tone = text.tone;
+  if (shortcutError) {
+    short = "atalho indisponível";
+    tone = "danger";
+  } else if (sync) {
+    short = `sincronizando ${sync.done}/${sync.total}`;
+    tone = "busy";
+  }
 
   return (
     <button
