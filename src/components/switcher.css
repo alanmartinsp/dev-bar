@@ -1,0 +1,288 @@
+/* Trocador de projetos */
+.sw {
+  box-sizing: border-box;
+  width: 660px;
+  padding: 12px;
+  border: 1px solid #1f2229;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #0b0c0f 0%, #000 100%);
+}
+
+.sw__search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--muted);
+  transition: border-color 120ms;
+}
+
+.sw__search:focus-within {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.sw__search input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 0;
+  border: 0;
+  background: transparent;
+  color: #f2f2f2;
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+}
+
+.sw__count {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.sw__hint {
+  margin: 10px 6px 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.sw__hint--error {
+  color: var(--danger);
+}
+
+.sw__sections {
+  max-height: 430px;
+  margin-top: 4px;
+  overflow-y: auto;
+}
+
+.sw__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 8px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sw__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Linha de projeto */
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 8px;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: background 100ms;
+}
+
+.row[aria-selected="true"] {
+  background: linear-gradient(90deg, rgb(138 180 255 / 14%), rgb(138 180 255 / 4%));
+}
+
+.row[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.row__avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.row__key {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border: 2px solid #000;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #0d1830;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.row__main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.row__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row__current {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--info-bg);
+  color: var(--info);
+  font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.row__pinned {
+  color: #f2c94c;
+  fill: #f2c94c;
+}
+
+.row__meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.row__group {
+  font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+}
+
+.row__status {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Ações rápidas: discretas, ganham vida na linha ativa */
+.row__actions {
+  display: flex;
+  gap: 2px;
+  flex: none;
+  opacity: 0.35;
+  transition: opacity 120ms;
+}
+
+.row:hover .row__actions,
+.row[aria-selected="true"] .row__actions {
+  opacity: 1;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #c9cdd6;
+  cursor: pointer;
+  transition:
+    background 100ms,
+    color 100ms;
+}
+
+.icon:hover:not(:disabled) {
+  background: rgb(138 180 255 / 16%);
+  color: var(--accent);
+}
+
+.icon:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.icon[aria-pressed="true"] {
+  color: #f2c94c;
+}
+
+/* Rodapé com atalhos */
+.sw__footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 8px 6px 0;
+  border-top: 1px solid #1a1d23;
+}
+
+.sw__keys {
+  flex: 1;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.sw__keys kbd {
+  margin: 0 3px 0 8px;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: #c9cdd6;
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.sw__keys kbd:first-child {
+  margin-left: 0;
+}
+
+.sw__add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid #2a3a5c;
+  border-radius: 999px;
+  background: rgb(138 180 255 / 10%);
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sw__add:hover {
+  background: rgb(138 180 255 / 18%);
+}

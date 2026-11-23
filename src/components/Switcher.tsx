@@ -1,8 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  CircleDot,
+  Clock,
+  Code2,
+  ExternalLink,
+  Folder,
+  GitBranch,
+  Github,
+  Plus,
+  Search,
+  SquareTerminal,
+  Star,
+  type LucideIcon,
+} from "lucide-react";
 import { api, errorText, type Project } from "../api";
 import { openTerminal, switchRepo, switcherData, type SwitchReport } from "../core";
 import { fuzzyFilter } from "../fuzzy";
 import { statusText } from "../statusText";
+import { avatarColors, initials } from "../avatar";
+import "./switcher.css";
 
 type SwitcherProps = {
   onClose: () => void;
@@ -12,7 +28,7 @@ type SwitcherProps = {
 /** Quantos resultados de busca aparecem de uma vez. */
 const MAX_RESULTS = 8;
 
-type Section = { title: string; items: Project[] };
+type Section = { key: string; title: string; icon: LucideIcon; items: Project[] };
 
 /**
  * Trocador de projetos (T19): busca aproximada por nome e grupo, navegação
@@ -41,28 +57,34 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
   }, []);
 
   const sections: Section[] = useMemo(() => {
+    if (query.trim()) {
+      const found = fuzzyFilter(projects, query, (p) => ({ name: p.repo.name, group: p.group }));
+      return [
+        { key: "results", title: "Resultados", icon: Search, items: found.slice(0, MAX_RESULTS) },
+      ];
+    }
     const byId = new Map(projects.map((p) => [p.repo.id, p]));
     const recents = recentIds.flatMap((id) => byId.get(id) ?? []);
     const rest = projects.filter((p) => p.repo.id !== currentId && !recentIds.includes(p.repo.id));
     // Fixados aparecem sempre, mas sem repetir os que já estão nos recentes.
     const pinned = rest.filter((p) => p.repo.pinned);
     const others = rest.filter((p) => !p.repo.pinned);
-    if (query.trim()) {
-      const found = fuzzyFilter(projects, query, (p) => ({ name: p.repo.name, group: p.group }));
-      return [{ title: "Resultados", items: found.slice(0, MAX_RESULTS) }];
-    }
     // O projeto atual também aparece (no fim, para não mudar os números 1–4).
     const current = projects.filter((p) => p.repo.id === currentId);
     return [
-      { title: "Recentes", items: recents },
-      { title: "Fixados", items: pinned },
-      { title: recents.length || pinned.length ? "Outros projetos" : "Projetos", items: others },
-      { title: "Projeto atual", items: current },
+      { key: "recent", title: "Recentes", icon: Clock, items: recents },
+      { key: "pinned", title: "Fixados", icon: Star, items: pinned },
+      {
+        key: "others",
+        title: recents.length || pinned.length ? "Outros projetos" : "Projetos",
+        icon: Folder,
+        items: others,
+      },
+      { key: "current", title: "Projeto atual", icon: CircleDot, items: current },
     ];
   }, [projects, currentId, recentIds, query]);
 
   const recents = query.trim() ? [] : sections[0].items;
-
   const flat = sections.flatMap((s) => s.items);
   const active = Math.min(selected, Math.max(flat.length - 1, 0));
 
@@ -141,97 +163,64 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
 
   let index = -1;
   return (
-    <div className="switcher">
-      <input
-        ref={inputRef}
-        className="switcher__search"
-        placeholder="Buscar projeto ou grupo…"
-        aria-label="Buscar projeto"
-        aria-controls="switcher-list"
-        aria-activedescendant={flat[active] ? `sw-${flat[active].repo.id}` : undefined}
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setSelected(0);
-        }}
-        onKeyDown={handleKey}
-      />
-      {error && <p className="switcher__hint switcher__hint--error">{error}</p>}
+    <div className="sw">
+      <label className="sw__search">
+        <Search size={18} aria-hidden="true" />
+        <input
+          ref={inputRef}
+          placeholder="Buscar projeto ou grupo…"
+          aria-label="Buscar projeto"
+          aria-controls="switcher-list"
+          aria-activedescendant={flat[active] ? `sw-${flat[active].repo.id}` : undefined}
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setSelected(0);
+          }}
+          onKeyDown={handleKey}
+        />
+        <span className="sw__count">
+          {projects.length} {projects.length === 1 ? "projeto" : "projetos"}
+        </span>
+      </label>
+
+      {error && <p className="sw__hint sw__hint--error">{error}</p>}
       {projects.length === 0 && !error && (
-        <p className="switcher__hint">Nenhum repositório cadastrado ainda.</p>
+        <p className="sw__hint">Nenhum repositório cadastrado ainda.</p>
       )}
       {query.trim() && flat.length === 0 && (
-        <p className="switcher__hint">Nenhum projeto encontrado para “{query}”.</p>
+        <p className="sw__hint">Nenhum projeto encontrado para “{query}”.</p>
       )}
 
-      <div id="switcher-list" role="listbox" className="switcher__sections">
+      <div id="switcher-list" role="listbox" className="sw__sections">
         {sections
           .filter((s) => s.items.length > 0)
           .map((section) => (
-            <section key={section.title}>
-              <h2 className="switcher__title">{section.title}</h2>
-              <ul className="switcher__list">
+            <section key={section.key}>
+              <h2 className="sw__title">
+                <section.icon size={12} aria-hidden="true" />
+                {section.title}
+              </h2>
+              <ul className="sw__list">
                 {section.items.map((project) => {
                   index += 1;
                   const i = index;
-                  const text = statusText(project.status, project.repo.default_branch);
                   return (
-                    <li
+                    <ProjectRow
                       key={project.repo.id}
-                      id={`sw-${project.repo.id}`}
-                      role="option"
-                      aria-selected={i === active}
-                      className="switcher__item"
-                      onMouseEnter={() => setSelected(i)}
-                      onClick={() => open(project)}
-                    >
-                      {section.title === "Recentes" && <kbd>{i + 1}</kbd>}
-                      <span className="switcher__name">{project.repo.name}</span>
-                      <span className="switcher__group">{project.group ?? ""}</span>
-                      {project.repo.id === currentId && (
-                        <span className="switcher__current">atual</span>
-                      )}
-                      <span className={`switcher__status tone-${text.tone}`}>{text.short}</span>
-                      <span className="quick" aria-label={`Ações de ${project.repo.name}`}>
-                        <QuickButton
-                          label="Abrir no VS Code"
-                          hint="Enter"
-                          onClick={() => open(project)}
-                        >
-                          &lt;/&gt;
-                        </QuickButton>
-                        <QuickButton
-                          label="Abrir terminal na pasta"
-                          hint="Ctrl+T"
-                          onClick={() => openTerminalFor(project)}
-                        >
-                          &gt;_
-                        </QuickButton>
-                        <QuickButton
-                          label={
-                            project.repo.remote_url
-                              ? "Abrir repositório no navegador"
-                              : "Sem remoto origin"
-                          }
-                          hint="Ctrl+O"
-                          disabled={!project.repo.remote_url}
-                          onClick={() => openPageFor(project)}
-                        >
-                          ↗
-                        </QuickButton>
-                        <QuickButton
-                          label={project.repo.pinned ? "Desafixar" : "Fixar"}
-                          hint="Ctrl+P"
-                          pressed={project.repo.pinned}
-                          onClick={() => {
-                            togglePin(project);
-                            inputRef.current?.focus();
-                          }}
-                        >
-                          {project.repo.pinned ? "★" : "☆"}
-                        </QuickButton>
-                      </span>
-                    </li>
+                      project={project}
+                      shortcut={section.key === "recent" ? i + 1 : null}
+                      current={project.repo.id === currentId}
+                      selected={i === active}
+                      onHover={() => setSelected(i)}
+                      onOpen={() => open(project)}
+                      onTerminal={() => openTerminalFor(project)}
+                      onPage={() => openPageFor(project)}
+                      onPin={() => {
+                        togglePin(project);
+                        inputRef.current?.focus();
+                      }}
+                    />
                   );
                 })}
               </ul>
@@ -239,15 +228,110 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
           ))}
       </div>
 
-      <button className="switcher__add" onClick={() => api.openManager("add")}>
-        + Adicionar repositório
-      </button>
+      <footer className="sw__footer">
+        <span className="sw__keys">
+          <kbd>↑↓</kbd> navegar <kbd>Enter</kbd> abrir <kbd>Ctrl+T</kbd> terminal <kbd>Ctrl+O</kbd>{" "}
+          repositório <kbd>Esc</kbd> fechar
+        </span>
+        <button className="sw__add" onClick={() => api.openManager("add")}>
+          <Plus size={14} aria-hidden="true" />
+          Adicionar
+        </button>
+      </footer>
     </div>
   );
 }
 
-/** Botão de ação rápida de uma linha do trocador. */
-function QuickButton({
+type ProjectRowProps = {
+  project: Project;
+  /** Número do recente (`1–4`), quando a linha é um recente. */
+  shortcut: number | null;
+  current: boolean;
+  selected: boolean;
+  onHover: () => void;
+  onOpen: () => void;
+  onTerminal: () => void;
+  onPage: () => void;
+  onPin: () => void;
+};
+
+function ProjectRow({
+  project,
+  shortcut,
+  current,
+  selected,
+  onHover,
+  onOpen,
+  onTerminal,
+  onPage,
+  onPin,
+}: ProjectRowProps) {
+  const { repo, status, group } = project;
+  const text = statusText(status, repo.default_branch);
+  const colors = avatarColors(repo.name);
+  const remote = repo.remote_url ?? "";
+  const PageIcon = remote.includes("github.com") ? Github : ExternalLink;
+
+  return (
+    <li
+      id={`sw-${repo.id}`}
+      role="option"
+      aria-selected={selected}
+      className="row"
+      onMouseEnter={onHover}
+      onClick={onOpen}
+    >
+      <span className="row__avatar" style={{ background: colors.bg, color: colors.fg }}>
+        {initials(repo.name)}
+        {shortcut !== null && <kbd className="row__key">{shortcut}</kbd>}
+      </span>
+
+      <span className="row__main">
+        <span className="row__name">
+          {repo.name}
+          {current && <span className="row__current">atual</span>}
+          {repo.pinned && <Star className="row__pinned" size={12} aria-label="fixado" />}
+        </span>
+        <span className="row__meta">
+          <GitBranch size={12} aria-hidden="true" />
+          {status?.branch ?? "—"}
+          {group && <span className="row__group">· {group}</span>}
+        </span>
+      </span>
+
+      <span className={`row__status tone-${text.tone}`} title={status?.error ?? text.long}>
+        {text.short}
+      </span>
+
+      <span className="row__actions">
+        <IconButton label="Abrir no VS Code" hint="Enter" onClick={onOpen}>
+          <Code2 size={16} />
+        </IconButton>
+        <IconButton label="Abrir terminal na pasta" hint="Ctrl+T" onClick={onTerminal}>
+          <SquareTerminal size={16} />
+        </IconButton>
+        <IconButton
+          label={repo.remote_url ? "Abrir repositório no navegador" : "Sem remoto origin"}
+          hint="Ctrl+O"
+          disabled={!repo.remote_url}
+          onClick={onPage}
+        >
+          <PageIcon size={16} />
+        </IconButton>
+        <IconButton
+          label={repo.pinned ? "Desafixar" : "Fixar"}
+          hint="Ctrl+P"
+          pressed={repo.pinned}
+          onClick={onPin}
+        >
+          <Star size={16} fill={repo.pinned ? "currentColor" : "none"} />
+        </IconButton>
+      </span>
+    </li>
+  );
+}
+
+function IconButton({
   label,
   hint,
   disabled,
@@ -260,12 +344,12 @@ function QuickButton({
   disabled?: boolean;
   pressed?: boolean;
   onClick: () => void;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <button
       type="button"
-      className="quick__btn"
+      className="icon"
       aria-label={label}
       aria-pressed={pressed}
       title={`${label} (${hint})`}
