@@ -2,19 +2,43 @@
 
 Ilha dinâmica no topo da tela do Windows 11 que troca de projeto em cerca de 2 segundos e mostra se o repositório atual está em dia com a branch padrão.
 
-## Pré-requisitos
+## Pré-requisitos para usar
 
-- Windows 11 com WebView2
-- Node.js 22+ e npm
-- Rust (toolchain `stable-x86_64-pc-windows-msvc`)
-- `git`, VS Code com `code` no PATH e Windows Terminal (`wt`)
+- Windows 11 (o instalador baixa o WebView2 se faltar)
+- `git` no PATH
+- VS Code com o comando `code` no PATH (no VS Code: *Shell Command: Install 'code' command in PATH*)
+- Windows Terminal (`wt`)
+
+## Instalação
+
+Rode o instalador `dev-bar_<versão>_x64-setup.exe` (gerado em `src-tauri/target/release/bundle/nsis/`). Ele instala para o usuário atual, sem pedir administrador.
+
+Na primeira execução, sem repositórios cadastrados, a janela de cadastro abre sozinha. O dev-bar passa a iniciar com o Windows (dá para desligar em Configurações) e fica na bandeja do sistema.
+
+Os dados ficam em `%APPDATA%\dev-bar\dev-bar.db`. Desinstalar não apaga esse arquivo: reinstalando, o cadastro volta. Para começar do zero, apague a pasta.
+
+## Uso
+
+| Ação | Como |
+| --- | --- |
+| Ver o projeto atual | Encoste o mouse no topo da tela, no centro |
+| Trocar de projeto | `Ctrl+Alt+J`, digite parte do nome ou use `1–4` para os recentes |
+| Fixar um projeto no trocador | `Ctrl+P` no item selecionado |
+| Detalhes, Pull, Abrir repositório | Clique na pílula |
+| Sincronizar todos | Botão na ilha expandida |
+| Ligar ou desligar a pílula | `Ctrl+Alt+H` ou menu da bandeja |
+| Cadastro e configurações | Menu da bandeja |
 
 ## Desenvolvimento
+
+Pré-requisitos: Node.js 22+ e Rust (toolchain `stable-x86_64-pc-windows-msvc`).
 
 ```sh
 npm install
 npm run tauri dev
 ```
+
+Erros da interface aparecem no terminal do `tauri dev` com o prefixo `[dev-bar:<janela>]`.
 
 ## Verificações
 
@@ -24,11 +48,32 @@ npm test                                        # testes da interface (vitest)
 cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
+Testes manuais com programas reais (rodam só quando pedidos):
+
+```powershell
+$env:DEV_BAR_TEST_REPO = "C:\caminho\do\repo"
+cargo test -- --ignored foca_vscode_real      # foca ou abre o VS Code
+cargo test -- --ignored abre_terminal_real    # abre o Windows Terminal
+cargo test -- --ignored tela_cheia_agora --nocapture
+```
+
+## Instalador
+
+```sh
+npm run tauri build
+```
+
 ## Estrutura
 
 - `src/` — interface React. Só desenha; pede ao núcleo e escuta eventos.
+  - `App.tsx` e `components/` — a ilha (pílula, expandida, trocador, trocando, notificação)
+  - `manager/` — janela de cadastro e configurações
 - `src-tauri/src/` — núcleo em Rust:
-  - `window` — janela da ilha e atalhos globais
-  - `git` — fetch agendado e status dos repos
+  - `window` — janela da ilha, modos e visibilidade (hover, tela cheia)
+  - `shortcuts` — atalhos globais configuráveis
   - `switcher` — troca de contexto (VS Code e terminal)
-  - `db` — cadastro e dados em SQLite
+  - `git` — status, pull seguro, inspeção de pastas e URL do remoto
+  - `monitor` — fetch agendado (cron) e cache de status
+  - `actions` — Pull, Sincronizar todos e Abrir repositório
+  - `db` — SQLite, migrações e cadastro
+  - `project`, `manager`, `tray` — projeto atual, janela de cadastro e bandeja

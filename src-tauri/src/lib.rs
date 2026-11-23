@@ -45,6 +45,7 @@ pub fn run() {
             window::setup(app.handle())?;
             shortcuts::setup(app.handle());
             tray::setup(app.handle())?;
+            manager::open_on_first_run(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

@@ -65,3 +65,22 @@ pub async fn inspect_folder(path: String) -> Result<FolderInfo, String> {
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())
 }
+
+/// Sem nenhum repo cadastrado (primeira execução), abre o cadastro com o
+/// "Adicionar repositório" em destaque.
+pub fn open_on_first_run(app: &AppHandle) {
+    let empty = app
+        .state::<crate::db::Db>()
+        .with(crate::db::store::list_repos)
+        .map(|repos| repos.is_empty())
+        .unwrap_or(false);
+    if !empty {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = open(&app, "repos") {
+            log::error!("falha ao abrir o cadastro na primeira execução: {e}");
+        }
+    });
+}
