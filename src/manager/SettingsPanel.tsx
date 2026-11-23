@@ -7,6 +7,7 @@ type ShortcutAction = "open_switcher" | "toggle_pill";
 
 const SHORTCUTS: { action: ShortcutAction; key: string; label: string }[] = [
   { action: "open_switcher", key: "shortcut.open_switcher", label: "Abrir o trocador" },
+  { action: "toggle_pill", key: "shortcut.toggle_pill", label: "Ligar ou desligar a pílula" },
 ];
 
 /** Atalhos dentro do trocador: fixos, só para consulta. */

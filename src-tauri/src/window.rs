@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 
+use crate::db::{store, Db};
+
 /// Rótulo da janela da ilha (definido em `tauri.conf.json`).
 pub const MAIN: &str = "main";
 
@@ -94,6 +96,8 @@ struct Inner {
     previous_foreground: Option<isize>,
     /// Erro ao registrar o atalho global, mostrado na pílula.
     shortcut_error: Option<String>,
+    /// Pílula desligada pelo atalho (T29): o hover não a mostra.
+    pill_hidden: bool,
 }
 
 /// Registra (ou limpa) o erro do atalho do trocador, mostrado na pílula.
@@ -120,6 +124,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     app.manage(IslandState(Mutex::new(Inner {
         hwnd: platform::hwnd_value(&win)?,
         hover_zone: pill_hover_zone(&win)?,
+        pill_hidden: setting_is_true(app, PILL_HIDDEN_KEY),
         ..Inner::default()
     })));
     spawn_hover_watch(app.clone());
@@ -185,10 +190,11 @@ fn spawn_hover_watch(app: AppHandle) {
                 outside_since = None;
                 continue;
             }
-            let inside = match (inner.hover_zone, platform::cursor_pos()) {
-                (Some(zone), Some(pos)) => zone.contains(pos),
-                _ => false,
-            };
+            let inside = !inner.pill_hidden
+                && match (inner.hover_zone, platform::cursor_pos()) {
+                    (Some(zone), Some(pos)) => zone.contains(pos),
+                    _ => false,
+                };
             if inside {
                 outside_since = None;
                 if !inner.visible {
@@ -241,6 +247,43 @@ pub fn set_mode(app: &AppHandle, mode: Mode, restore_focus: bool) {
         }
     }
 }
+
+/// Chave em `settings` que lembra se a pílula está desligada.
+const PILL_HIDDEN_KEY: &str = "pill.hidden";
+
+fn setting_is_true(app: &AppHandle, key: &str) -> bool {
+    app.state::<Db>()
+        .with(|c| store::get_setting(c, key))
+        .ok()
+        .flatten()
+        .is_some_and(|v| v == "true")
+}
+
+/// Liga ou desliga a pílula (atalho `Ctrl+Alt+H` e menu da bandeja). Desligada,
+/// ela não aparece com o cursor; o atalho do trocador continua funcionando.
+pub fn toggle_pill(app: &AppHandle) {
+    let hidden = {
+        let state = app.state::<IslandState>();
+        let mut inner = state.0.lock().unwrap();
+        inner.pill_hidden = !inner.pill_hidden;
+        if inner.pill_hidden && inner.mode == Mode::Pill && inner.visible {
+            platform::hide(inner.hwnd);
+            inner.visible = false;
+        }
+        inner.pill_hidden
+    };
+    let value = if hidden { "true" } else { "false" };
+    if let Err(e) = app
+        .state::<Db>()
+        .with(|c| store::set_setting(c, PILL_HIDDEN_KEY, value))
+    {
+        log::error!("falha ao gravar {PILL_HIDDEN_KEY}: {e}");
+    }
+    let _ = app.emit(PILL_HIDDEN_EVENT, hidden);
+}
+
+/// Evento com o novo estado da pílula (`true` = desligada).
+pub const PILL_HIDDEN_EVENT: &str = "pill-hidden";
 
 /// Abre o trocador (atalho global ou botão na expandida).
 pub fn open_switcher(app: &AppHandle) {

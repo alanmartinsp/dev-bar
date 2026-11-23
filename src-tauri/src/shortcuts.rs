@@ -17,26 +17,30 @@ use crate::window;
 #[serde(rename_all = "snake_case")]
 pub enum Action {
     OpenSwitcher,
+    TogglePill,
 }
 
 impl Action {
-    pub const ALL: [Action; 1] = [Action::OpenSwitcher];
+    pub const ALL: [Action; 2] = [Action::OpenSwitcher, Action::TogglePill];
 
     fn setting_key(self) -> &'static str {
         match self {
             Action::OpenSwitcher => "shortcut.open_switcher",
+            Action::TogglePill => "shortcut.toggle_pill",
         }
     }
 
     fn default_accel(self) -> &'static str {
         match self {
             Action::OpenSwitcher => "Ctrl+Alt+J",
+            Action::TogglePill => "Ctrl+Alt+H",
         }
     }
 
     fn run(self, app: &AppHandle) {
         match self {
             Action::OpenSwitcher => window::open_switcher(app),
+            Action::TogglePill => window::toggle_pill(app),
         }
     }
 }
