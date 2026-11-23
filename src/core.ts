@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { Project, StoredStatus } from "./api";
 
 /** Modo da ilha controlado pelo núcleo (evento `island-mode`). */
-export type Mode = "pill" | "expanded" | "switcher" | "switching" | "notification";
+export type Mode = "pill" | "switcher" | "switching" | "notification";
 
 export const MODE_EVENT = "island-mode";
 

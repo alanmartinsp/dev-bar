@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  ArrowDownToLine,
   CircleDot,
   Clock,
   Code2,
@@ -8,6 +9,7 @@ import {
   GitBranch,
   Github,
   Plus,
+  RefreshCw,
   Search,
   SquareTerminal,
   Star,
@@ -16,7 +18,8 @@ import {
 import { api, errorText, type Project } from "../api";
 import { openTerminal, switchRepo, switcherData, type SwitchReport } from "../core";
 import { fuzzyFilter } from "../fuzzy";
-import { statusText } from "../statusText";
+import { pullBlocker, statusText } from "../statusText";
+import { useSyncProgress } from "../hooks/useSyncProgress";
 import { avatarColors, initials } from "../avatar";
 import "./switcher.css";
 
@@ -33,7 +36,8 @@ type Section = { key: string; title: string; icon: LucideIcon; items: Project[] 
 /**
  * Trocador de projetos (T19): busca aproximada por nome e grupo, navegação
  * por `↑`/`↓`, `Enter` abre o selecionado e `Esc` fecha. Cada linha tem ações
- * rápidas: VS Code, terminal (`Ctrl+T`), página do repo (`Ctrl+O`) e fixar (`Ctrl+P`).
+ * rápidas: pull (`Ctrl+U`), VS Code, terminal (`Ctrl+T`), página do repo (`Ctrl+O`)
+ * e fixar (`Ctrl+P`). O rodapé tem o "Sincronizar todos".
  */
 export function Switcher({ onClose, onSwitched }: SwitcherProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -44,6 +48,9 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
   const [selected, setSelected] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [pullingId, setPullingId] = useState<number | null>(null);
+  const sync = useSyncProgress();
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -118,6 +125,33 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
     if (!project) return;
     openTerminal(project.repo.path).catch((e) => setError(errorText(e)));
   };
+  /** Pull seguro (fast-forward); o núcleo confere de novo antes de executar. */
+  const pullFor = (project: Project | undefined) => {
+    if (!project || pullingId !== null) return;
+    if (pullDisabledReason(project)) return;
+    setPullingId(project.repo.id);
+    setError(null);
+    api
+      .pullRepo(project.repo.id)
+      .then(({ commits, status }) => {
+        setProjects((list) =>
+          list.map((p) => (p.repo.id === project.repo.id ? { ...p, status } : p)),
+        );
+        setNotice(
+          commits === 0
+            ? `${project.repo.name} já estava em dia.`
+            : `${project.repo.name}: ${commits} ${commits === 1 ? "commit trazido" : "commits trazidos"} da ${project.repo.default_branch}.`,
+        );
+      })
+      .catch((e) => setError(`${project.repo.name}: ${errorText(e)}`))
+      .finally(() => setPullingId(null));
+  };
+
+  const syncAll = () => {
+    setError(null);
+    api.syncAll().catch((e) => setError(errorText(e)));
+  };
+
   const openPageFor = (project: Project | undefined) => {
     if (!project?.repo.remote_url) return;
     api.openRepoPage(project.repo.id).catch((e) => setError(errorText(e)));
@@ -125,7 +159,9 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
 
   const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.ctrlKey && !e.altKey) {
-      const action = { p: togglePin, t: openTerminalFor, o: openPageFor }[e.key.toLowerCase()];
+      const action = { p: togglePin, t: openTerminalFor, o: openPageFor, u: pullFor }[
+        e.key.toLowerCase()
+      ];
       if (action) {
         e.preventDefault();
         action(flat[active]);
@@ -185,6 +221,7 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
       </label>
 
       {error && <p className="sw__hint sw__hint--error">{error}</p>}
+      {notice && !error && <p className="sw__hint sw__hint--ok">{notice}</p>}
       {projects.length === 0 && !error && (
         <p className="sw__hint">Nenhum repositório cadastrado ainda.</p>
       )}
@@ -215,6 +252,8 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
                       onHover={() => setSelected(i)}
                       onOpen={() => open(project)}
                       onTerminal={() => openTerminalFor(project)}
+                      onPull={() => pullFor(project)}
+                      pulling={pullingId === project.repo.id}
                       onPage={() => openPageFor(project)}
                       onPin={() => {
                         togglePin(project);
@@ -230,9 +269,17 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
 
       <footer className="sw__footer">
         <span className="sw__keys">
-          <kbd>↑↓</kbd> navegar <kbd>Enter</kbd> abrir <kbd>Ctrl+T</kbd> terminal <kbd>Ctrl+O</kbd>{" "}
-          repositório <kbd>Esc</kbd> fechar
+          <kbd>↑↓</kbd> navegar <kbd>Enter</kbd> abrir <kbd>Esc</kbd> fechar
         </span>
+        <button
+          className="sw__sync"
+          disabled={!!sync}
+          title="Fetch em todos e pull só nos repos limpos na branch padrão"
+          onClick={syncAll}
+        >
+          <RefreshCw size={13} className={sync ? "spin" : undefined} aria-hidden="true" />
+          {sync ? `${sync.done}/${sync.total}` : "Sincronizar todos"}
+        </button>
         <button className="sw__add" onClick={() => api.openManager("add")}>
           <Plus size={14} aria-hidden="true" />
           Adicionar
@@ -240,6 +287,11 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
       </footer>
     </div>
   );
+}
+
+/** Motivo para o Pull estar indisponível na linha, ou `null` se é seguro tentar. */
+function pullDisabledReason(project: Project): string | null {
+  return pullBlocker(project.status, project.repo.default_branch);
 }
 
 type ProjectRowProps = {
@@ -251,6 +303,8 @@ type ProjectRowProps = {
   onHover: () => void;
   onOpen: () => void;
   onTerminal: () => void;
+  onPull: () => void;
+  pulling: boolean;
   onPage: () => void;
   onPin: () => void;
 };
@@ -263,6 +317,8 @@ function ProjectRow({
   onHover,
   onOpen,
   onTerminal,
+  onPull,
+  pulling,
   onPage,
   onPin,
 }: ProjectRowProps) {
@@ -271,6 +327,8 @@ function ProjectRow({
   const colors = avatarColors(repo.name);
   const remote = repo.remote_url ?? "";
   const PageIcon = remote.includes("github.com") ? Github : ExternalLink;
+  const pullReason = pullDisabledReason(project);
+  const behind = status?.state === "atras" && !pullReason;
 
   return (
     <li
@@ -304,6 +362,21 @@ function ProjectRow({
       </span>
 
       <span className="row__actions">
+        <IconButton
+          label={
+            pulling
+              ? "Atualizando…"
+              : pullReason
+                ? `Pull indisponível: ${pullReason}`
+                : `Pull da origin/${repo.default_branch}`
+          }
+          hint="Ctrl+U"
+          disabled={!!pullReason || pulling}
+          hot={behind}
+          onClick={onPull}
+        >
+          <ArrowDownToLine size={14} className={pulling ? "pulse" : undefined} />
+        </IconButton>
         <IconButton label="Abrir no VS Code" hint="Enter" onClick={onOpen}>
           <Code2 size={14} />
         </IconButton>
@@ -336,6 +409,7 @@ function IconButton({
   hint,
   disabled,
   pressed,
+  hot,
   onClick,
   children,
 }: {
@@ -343,13 +417,15 @@ function IconButton({
   hint: string;
   disabled?: boolean;
   pressed?: boolean;
+  /** Destaque de "atenção" (ex.: pull disponível num repo atrasado). */
+  hot?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
-      className="icon"
+      className={hot ? "icon icon--hot" : "icon"}
       aria-label={label}
       aria-pressed={pressed}
       title={`${label} (${hint})`}

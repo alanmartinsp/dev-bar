@@ -3,7 +3,6 @@ import { onEvent, SHORTCUT_ERROR, SYNC_DONE, type SyncSummary } from "./api";
 import { useSettings } from "./hooks/useSettings";
 import { displayShortcut } from "./shortcutText";
 import { Pill } from "./components/Pill";
-import { Expanded } from "./components/Expanded";
 import { Switcher } from "./components/Switcher";
 import { Switching } from "./components/Switching";
 import { Notification } from "./components/Notification";
@@ -53,8 +52,6 @@ function App() {
   let content;
   if (mode === "switcher") {
     content = <Switcher onClose={() => closeSwitcher()} onSwitched={setLastSwitch} />;
-  } else if (mode === "expanded" && project) {
-    content = <Expanded project={project} switcherKey={switcherKey} />;
   } else if (mode === "switching" && lastSwitch) {
     content = <Switching report={lastSwitch} />;
   } else if (mode === "notification" && lastSync) {
@@ -66,7 +63,7 @@ function App() {
         loaded={loaded}
         shortcutError={shortcutError}
         switcherKey={switcherKey}
-        onOpen={() => setIslandMode("expanded")}
+        onOpen={() => setIslandMode("switcher")}
       />
     );
   }

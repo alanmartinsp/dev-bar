@@ -51,8 +51,8 @@ pub struct SwitchReport {
 /// Troca para o repo: traz o VS Code para frente, registra o projeto atual e
 /// mostra o estado "Trocando".
 ///
-/// O terminal não abre automaticamente (fica no botão "Terminal" da ilha
-/// expandida). A exceção são repos com "Comandos ao abrir": para eles o
+/// O terminal não abre automaticamente (fica na ação rápida "Terminal" do
+/// trocador). A exceção são repos com "Comandos ao abrir": para eles o
 /// terminal abre na pasta e roda os comandos, senão os comandos nunca rodariam.
 ///
 /// Roda enquanto a ilha está em primeiro plano (o trocador está aberto), o que

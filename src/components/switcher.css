@@ -295,3 +295,63 @@
 .sw__add:hover {
   background: rgb(138 180 255 / 18%);
 }
+
+.sw__hint--ok {
+  color: var(--ok);
+}
+
+/* Pull disponível num repo atrasado */
+.icon--hot {
+  background: rgb(242 201 76 / 16%);
+  color: #f2c94c;
+}
+
+.icon--hot:hover:not(:disabled) {
+  background: rgb(242 201 76 / 26%);
+  color: #f2c94c;
+}
+
+.sw__sync {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: #c9cdd6;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sw__sync:hover:not(:disabled) {
+  border-color: #3a3f49;
+  color: #f2f2f2;
+}
+
+.sw__sync:disabled {
+  color: var(--busy);
+  cursor: default;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+.pulse {
+  animation: pulse 0.8s ease-in-out infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    transform: translateY(2px);
+  }
+}

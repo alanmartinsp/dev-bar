@@ -40,9 +40,8 @@ pub const PILL_SIZE: IslandSize = IslandSize {
 pub enum Mode {
     #[default]
     Pill,
-    /// Contexto do projeto atual e ações (clique na pílula).
-    Expanded,
-    /// Trocador de projetos (atalho global).
+    /// Trocador de projetos, com as ações de cada repo (atalho global ou
+    /// clique na pílula).
     Switcher,
     /// Resultado de uma troca de projeto.
     Switching,
@@ -51,9 +50,9 @@ pub enum Mode {
 }
 
 impl Mode {
-    /// Modos que recebem teclado e fecham quando a ilha perde o foco.
+    /// Modo que recebe teclado e fecha quando a ilha perde o foco.
     fn interactive(self) -> bool {
-        matches!(self, Mode::Expanded | Mode::Switcher)
+        matches!(self, Mode::Switcher)
     }
 }
 
@@ -132,7 +131,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let handle = app.clone();
     win.on_window_event(move |event| match event {
         tauri::WindowEvent::Focused(false) => {
-            // Clique fora do trocador ou da expandida: volta para a pílula sem
+            // Clique fora do trocador: volta para a pílula sem
             // mexer no foco, que já foi para onde o usuário clicou.
             let mode = handle.state::<IslandState>().0.lock().unwrap().mode;
             if mode.interactive() {
@@ -228,7 +227,7 @@ fn spawn_hover_watch(app: AppHandle) {
 
 /// Muda o modo da ilha e avisa a interface.
 ///
-/// - Fora do modo pílula a ilha fica visível; trocador e expandida também
+/// - Fora do modo pílula a ilha fica visível; o trocador também
 ///   recebem o foco do teclado.
 /// - Voltando para a pílula com `restore_focus`, o foco volta para a janela
 ///   que estava ativa antes (é o caso do `Esc`).
@@ -298,7 +297,7 @@ pub fn toggle_pill(app: &AppHandle) {
 /// Evento com o novo estado da pílula (`true` = desligada).
 pub const PILL_HIDDEN_EVENT: &str = "pill-hidden";
 
-/// Abre o trocador (atalho global ou botão na expandida).
+/// Abre o trocador (atalho global ou clique na pílula).
 pub fn open_switcher(app: &AppHandle) {
     set_mode(app, Mode::Switcher, false);
 }

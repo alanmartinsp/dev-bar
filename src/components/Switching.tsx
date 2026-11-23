@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { api, errorText } from "../api";
 import { setIslandMode, type SwitchReport } from "../core";
-import { statusText, timeAgo } from "../statusText";
+import { pullBlocker, statusText, timeAgo } from "../statusText";
 
 type SwitchingProps = {
   report: SwitchReport;
@@ -14,19 +15,40 @@ const BEHIND_CLOSE_MS = 6000;
 /**
  * Estado "Trocando" (T22): o que foi feito na troca de projeto.
  * Volta sozinho para a pílula se tudo deu certo; com erro, fica até um clique.
- * Repo atrás da branch padrão ganha um aviso em destaque (T23).
+ * Repo atrás da branch padrão ganha um aviso em destaque (T23), com o pull ali
+ * mesmo quando ele é seguro.
  */
 export function Switching({ report }: SwitchingProps) {
   const failed = report.errors.length > 0;
   const behind = report.status?.state === "atras" ? report.status.behind : 0;
   const text = statusText(report.status, report.default_branch);
+  const blocker = pullBlocker(report.status, report.default_branch);
+  /** Pull feito pelo aviso: em andamento, concluído (mensagem) ou com erro. */
+  const [pull, setPull] = useState<
+    { kind: "idle" } | { kind: "running" } | { kind: "done" | "error"; message: string }
+  >({ kind: "idle" });
+
+  const runPull = () => {
+    setPull({ kind: "running" });
+    api
+      .pullRepo(report.repo_id)
+      .then(({ commits }) =>
+        setPull({
+          kind: "done",
+          message: `${commits} ${commits === 1 ? "commit trazido" : "commits trazidos"}. Em dia com a ${report.default_branch}.`,
+        }),
+      )
+      .catch((e) => setPull({ kind: "error", message: errorText(e) }));
+  };
 
   useEffect(() => {
-    if (failed) return;
-    const delay = behind > 0 ? BEHIND_CLOSE_MS : AUTO_CLOSE_MS;
+    // Com erro (na troca ou no pull) ou com o pull rodando, espera um clique.
+    if (failed || pull.kind === "running" || pull.kind === "error") return;
+    const delay =
+      pull.kind === "done" ? AUTO_CLOSE_MS : behind > 0 ? BEHIND_CLOSE_MS : AUTO_CLOSE_MS;
     const timer = window.setTimeout(() => setIslandMode("pill"), delay);
     return () => window.clearTimeout(timer);
-  }, [failed, behind, report]);
+  }, [failed, behind, pull.kind, report]);
 
   const vscode =
     report.vscode === "focused"
@@ -61,16 +83,23 @@ export function Switching({ report }: SwitchingProps) {
             </strong>{" "}
             · último fetch {timeAgo(report.status?.fetched_at)}
           </p>
-          <button
-            type="button"
-            className="behind__btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIslandMode("expanded");
-            }}
-          >
-            Ver detalhes e fazer pull
-          </button>
+          {pull.kind === "done" ? (
+            <span className="behind__done">✓ {pull.message}</span>
+          ) : blocker ? (
+            <span className="behind__blocked">Pull indisponível: {blocker}</span>
+          ) : (
+            <button
+              type="button"
+              className="behind__btn"
+              disabled={pull.kind === "running"}
+              onClick={(e) => {
+                e.stopPropagation();
+                runPull();
+              }}
+            >
+              {pull.kind === "running" ? "Atualizando…" : "Fazer pull agora"}
+            </button>
+          )}
         </div>
       )}
 
@@ -93,6 +122,12 @@ export function Switching({ report }: SwitchingProps) {
           </li>
         )}
       </ul>
+
+      {pull.kind === "error" && (
+        <p className="switching__errors" role="alert">
+          Pull: {pull.message}
+        </p>
+      )}
 
       {failed && (
         <div className="switching__errors" role="alert">

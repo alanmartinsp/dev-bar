@@ -15,6 +15,7 @@ const FIXED_SHORTCUTS = [
   ["1–4", "Abrir um dos 4 recentes (com a busca vazia)"],
   ["↑ / ↓", "Navegar na lista"],
   ["Enter", "Abrir o selecionado"],
+  ["Ctrl+U", "Pull no selecionado (só fast-forward, árvore limpa, branch padrão)"],
   ["Ctrl+T", "Abrir o terminal na pasta do selecionado"],
   ["Ctrl+O", "Abrir a página do repositório do selecionado"],
   ["Ctrl+P", "Fixar ou desafixar o selecionado"],
