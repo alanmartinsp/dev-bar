@@ -1,6 +1,10 @@
 //! Janela e atalho: janela da ilha sempre no topo e atalhos globais.
+//!
+//! A pílula fica escondida e só aparece quando o cursor passa sobre a área
+//! dela no topo da tela. Escondida, a janela não bloqueia nenhum clique.
 
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
@@ -36,12 +40,39 @@ pub enum Mode {
     Switcher,
 }
 
+/// Intervalo de leitura da posição do cursor para mostrar a pílula.
+const HOVER_POLL: Duration = Duration::from_millis(100);
+
+/// Tempo com o cursor fora da área antes de esconder a pílula.
+const HIDE_DELAY: Duration = Duration::from_millis(400);
+
+/// Retângulo em pixels físicos da tela.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Rect {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
+
+impl Rect {
+    fn contains(&self, (x, y): (i32, i32)) -> bool {
+        x >= self.left && x < self.right && y >= self.top && y < self.bottom
+    }
+}
+
 /// Estado da janela compartilhado entre o atalho, os comandos e os eventos da janela.
 #[derive(Default)]
 pub struct IslandState(Mutex<Inner>);
 
 #[derive(Default)]
 struct Inner {
+    /// HWND da ilha como inteiro (para uso fora da thread principal).
+    hwnd: isize,
+    /// Se a janela está visível agora.
+    visible: bool,
+    /// Área que mostra a pílula quando o cursor passa sobre ela.
+    hover_zone: Option<Rect>,
     switcher_open: bool,
     /// Janela que estava em primeiro plano antes de o trocador abrir (HWND como inteiro).
     previous_foreground: Option<isize>,
@@ -68,14 +99,19 @@ pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 }
 
 /// Prepara a janela da ilha: tira do `Alt+Tab`, posiciona no topo do monitor
-/// principal, mostra sem roubar o foco e registra o atalho global.
+/// principal, registra o atalho global e passa a mostrar a pílula só quando o
+/// cursor estiver sobre a área dela.
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
-    app.manage(IslandState::default());
-
     let win = main_window(app)?;
     platform::make_tool_window(&win)?;
     place(&win, PILL_SIZE)?;
-    platform::show_without_focus(&win)?;
+
+    app.manage(IslandState(Mutex::new(Inner {
+        hwnd: platform::hwnd_value(&win)?,
+        hover_zone: pill_hover_zone(&win)?,
+        ..Inner::default()
+    })));
+    spawn_hover_watch(app.clone());
 
     if let Err(e) = app.global_shortcut().register(open_switcher_shortcut()) {
         let message = format!("Ctrl+Alt+J indisponível: {e}");
@@ -99,6 +135,67 @@ pub fn main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .ok_or_else(|| tauri::Error::WindowNotFound)
 }
 
+/// Área de hover da pílula: a largura da pílula, do topo da área de trabalho
+/// até a base da pílula. Assim basta encostar o cursor no topo da tela.
+fn pill_hover_zone(win: &WebviewWindow) -> tauri::Result<Option<Rect>> {
+    let Some(monitor) = win.primary_monitor()?.or(win.current_monitor()?) else {
+        return Ok(None);
+    };
+    let area = monitor.work_area();
+    let (x, y, width, height) = top_center(
+        area.position.x,
+        area.position.y,
+        area.size.width,
+        PILL_SIZE,
+        monitor.scale_factor(),
+    );
+    Ok(Some(hover_zone(area.position.y, x, y, width, height)))
+}
+
+fn hover_zone(area_top: i32, x: i32, y: i32, width: u32, height: u32) -> Rect {
+    Rect {
+        left: x,
+        top: area_top,
+        right: x + width as i32,
+        bottom: y + height as i32,
+    }
+}
+
+/// Acompanha o cursor e mostra ou esconde a pílula conforme ele entra ou sai
+/// da área dela. Com o trocador aberto, a ilha fica sempre visível.
+fn spawn_hover_watch(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut outside_since: Option<Instant> = None;
+        loop {
+            std::thread::sleep(HOVER_POLL);
+            let state = app.state::<IslandState>();
+            let mut inner = state.0.lock().unwrap();
+            if inner.switcher_open {
+                outside_since = None;
+                continue;
+            }
+            let inside = match (inner.hover_zone, platform::cursor_pos()) {
+                (Some(zone), Some(pos)) => zone.contains(pos),
+                _ => false,
+            };
+            if inside {
+                outside_since = None;
+                if !inner.visible {
+                    platform::show_no_activate(inner.hwnd);
+                    inner.visible = true;
+                }
+            } else if inner.visible {
+                let since = *outside_since.get_or_insert_with(Instant::now);
+                if since.elapsed() >= HIDE_DELAY {
+                    platform::hide(inner.hwnd);
+                    inner.visible = false;
+                    outside_since = None;
+                }
+            }
+        }
+    });
+}
+
 /// Abre o trocador: guarda a janela ativa, ativa a ilha e avisa a interface.
 fn open_switcher(app: &AppHandle) -> tauri::Result<()> {
     let win = main_window(app)?;
@@ -107,9 +204,13 @@ fn open_switcher(app: &AppHandle) -> tauri::Result<()> {
         let mut inner = state.0.lock().unwrap();
         if !inner.switcher_open {
             let current = platform::foreground_window();
-            let ours = platform::hwnd_value(&win)?;
+            let ours = inner.hwnd;
             inner.previous_foreground = current.filter(|h| *h != ours);
             inner.switcher_open = true;
+        }
+        if !inner.visible {
+            platform::show_no_activate(inner.hwnd);
+            inner.visible = true;
         }
     }
     app.emit(MODE_EVENT, Mode::Switcher)?;
@@ -223,11 +324,11 @@ fn top_center(
 #[cfg(windows)]
 mod platform {
     use tauri::WebviewWindow;
-    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Foundation::{HWND, POINT};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetForegroundWindow, GetWindowLongPtrW, IsIconic, IsWindow, SetForegroundWindow,
-        SetWindowLongPtrW, ShowWindow, GWL_EXSTYLE, SW_RESTORE, SW_SHOWNOACTIVATE, WS_EX_APPWINDOW,
-        WS_EX_TOOLWINDOW,
+        GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, IsIconic, IsWindow,
+        SetForegroundWindow, SetWindowLongPtrW, ShowWindow, ShowWindowAsync, GWL_EXSTYLE, SW_HIDE,
+        SW_RESTORE, SW_SHOWNOACTIVATE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
     };
 
     fn from_value(value: isize) -> HWND {
@@ -251,13 +352,29 @@ mod platform {
     }
 
     /// Mostra a janela sem ativá-la, para não tirar o foco do app em uso.
-    pub fn show_without_focus(win: &WebviewWindow) -> tauri::Result<()> {
-        let hwnd = win.hwnd()?;
-        // SAFETY: `hwnd` é a janela válida desta aplicação.
+    /// Assíncrono: pode ser chamado de qualquer thread sem esperar a janela.
+    pub fn show_no_activate(value: isize) {
+        // SAFETY: `value` é o HWND da ilha, válido durante toda a execução.
         unsafe {
-            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            let _ = ShowWindowAsync(from_value(value), SW_SHOWNOACTIVATE);
         }
-        Ok(())
+    }
+
+    /// Esconde a janela. Assíncrono, como `show_no_activate`.
+    pub fn hide(value: isize) {
+        // SAFETY: `value` é o HWND da ilha, válido durante toda a execução.
+        unsafe {
+            let _ = ShowWindowAsync(from_value(value), SW_HIDE);
+        }
+    }
+
+    /// Posição do cursor em pixels físicos da tela.
+    pub fn cursor_pos() -> Option<(i32, i32)> {
+        let mut point = POINT::default();
+        // SAFETY: `point` é um ponteiro válido para a saída.
+        unsafe { GetCursorPos(&mut point) }
+            .ok()
+            .map(|_| (point.x, point.y))
     }
 
     /// Janela em primeiro plano agora, se houver.
@@ -305,8 +422,12 @@ mod platform {
         Ok(())
     }
 
-    pub fn show_without_focus(win: &WebviewWindow) -> tauri::Result<()> {
-        win.show()
+    pub fn show_no_activate(_value: isize) {}
+
+    pub fn hide(_value: isize) {}
+
+    pub fn cursor_pos() -> Option<(i32, i32)> {
+        None
     }
 
     pub fn foreground_window() -> Option<isize> {
@@ -323,6 +444,19 @@ mod platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn area_de_hover_vai_do_topo_da_tela_ate_a_base_da_pilula() {
+        // Pílula de 420x44 em 1920 px, 8 px abaixo do topo.
+        let (x, y, w, h) = top_center(0, 0, 1920, PILL_SIZE, 1.0);
+        let zone = hover_zone(0, x, y, w, h);
+        assert!(zone.contains((960, 0)), "encostar no topo da tela mostra");
+        assert!(zone.contains((x, 30)));
+        assert!(zone.contains((x + 419, 51)), "último pixel da pílula");
+        assert!(!zone.contains((x - 1, 20)), "à esquerda da pílula");
+        assert!(!zone.contains((x + 420, 20)), "à direita da pílula");
+        assert!(!zone.contains((960, 52)), "abaixo da pílula");
+    }
 
     #[test]
     fn centraliza_no_topo_com_escala_100() {
