@@ -3,10 +3,48 @@
   font-size: 14px;
   color: #f2f2f2;
   --pill-bg: #000;
+  --surface: #14161a;
+  --line: #2c2f36;
   --muted: #a3a8b3;
-  --warn-bg: #f2c94c;
-  --warn-fg: #1b1d22;
+  --accent: #8ab4ff;
   --mono: "Cascadia Mono", "Consolas", monospace;
+  /* Tons de status: fundo e texto. */
+  --ok-bg: #12301f;
+  --ok: #7fd6a4;
+  --warn-bg: #f2c94c;
+  --warn: #1b1d22;
+  --info-bg: #13264a;
+  --info: #8ab4ff;
+  --busy-bg: #3a2a10;
+  --busy: #ffb44c;
+  --danger-bg: #3a1715;
+  --danger: #ff8a80;
+  --muted-bg: #24272e;
+}
+
+.tone-ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.tone-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.tone-info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.tone-busy {
+  background: var(--busy-bg);
+  color: var(--busy);
+}
+.tone-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.tone-muted {
+  background: var(--muted-bg);
+  color: var(--muted);
 }
 
 /* A janela é transparente: só a pílula é desenhada. */
@@ -32,10 +70,26 @@ body,
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 16px;
+  padding: 0 8px 0 16px;
+  border: 0;
   border-radius: 999px;
   background: var(--pill-bg);
+  color: inherit;
+  font: inherit;
+  text-align: left;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.pill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.pill__repo--empty {
+  color: var(--muted);
+  font-family: inherit;
+  font-weight: 400;
 }
 
 .switcher {
@@ -126,8 +180,27 @@ body,
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--warn-bg);
   flex: none;
+}
+
+/* O ponto usa a cor de texto do tom como preenchimento. */
+.pill__dot.tone-ok {
+  background: var(--ok);
+}
+.pill__dot.tone-warn {
+  background: var(--warn-bg);
+}
+.pill__dot.tone-info {
+  background: var(--info);
+}
+.pill__dot.tone-busy {
+  background: var(--busy);
+}
+.pill__dot.tone-danger {
+  background: var(--danger);
+}
+.pill__dot.tone-muted {
+  background: var(--muted);
 }
 
 .pill__repo {
@@ -142,11 +215,15 @@ body,
   color: var(--muted);
 }
 
+.pill__branch {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .pill__status {
+  flex: none;
   margin-left: auto;
-  padding: 2px 8px;
+  padding: 4px 10px;
   border-radius: 999px;
-  background: var(--warn-bg);
-  color: var(--warn-fg);
   font-weight: 600;
 }

@@ -1,13 +1,16 @@
 import type { Project } from "../api";
+import { statusText } from "../statusText";
 
 type PillProps = {
   project: Project | null;
   loaded: boolean;
   shortcutError: string | null;
+  /** Clique na pílula abre a ilha expandida. */
+  onOpen?: () => void;
 };
 
 /** Pílula em repouso: projeto, branch e status do projeto atual. */
-export function Pill({ project, loaded, shortcutError }: PillProps) {
+export function Pill({ project, loaded, shortcutError, onOpen }: PillProps) {
   if (!project) {
     return (
       <div className="pill" role="status">
@@ -18,16 +21,23 @@ export function Pill({ project, loaded, shortcutError }: PillProps) {
     );
   }
 
-  const status = project.status;
-  const branch = status?.branch ?? "—";
-  const label = shortcutError ? "atalho indisponível" : (status?.state ?? "…");
+  const text = statusText(project.status, project.repo.default_branch);
+  const branch = project.status?.branch ?? "—";
+  const short = shortcutError ? "atalho indisponível" : text.short;
+  const tone = shortcutError ? "danger" : text.tone;
 
   return (
-    <div className="pill" role="status" title={shortcutError ?? status?.error ?? undefined}>
-      <span className="pill__dot" aria-hidden="true" />
+    <button
+      type="button"
+      className="pill"
+      onClick={onOpen}
+      title={shortcutError ?? project.status?.error ?? text.long}
+      aria-label={`${project.repo.name}, branch ${branch}: ${text.long}. Abrir detalhes`}
+    >
+      <span className={`pill__dot tone-${tone}`} aria-hidden="true" />
       <span className="pill__repo">{project.repo.name}</span>
       <span className="pill__branch">{branch}</span>
-      <span className="pill__status">{label}</span>
-    </div>
+      <span className={`pill__status tone-${tone}`}>{short}</span>
+    </button>
   );
 }

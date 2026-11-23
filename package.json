@@ -10,7 +10,8 @@
     "tauri": "tauri",
     "lint": "eslint .",
     "format": "prettier --write src",
-    "check": "tsc --noEmit && eslint . && prettier --check src"
+    "check": "tsc --noEmit && eslint . && prettier --check src",
+    "test": "vitest run"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
@@ -30,6 +31,7 @@
     "prettier": "^3.10.1",
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.74.0",
-    "vite": "^7.0.4"
+    "vite": "^7.0.4",
+    "vitest": "^3.2.7"
   }
 }

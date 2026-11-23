@@ -20,6 +20,7 @@ npm run tauri dev
 
 ```sh
 npm run check                                   # TypeScript, ESLint e Prettier
+npm test                                        # testes da interface (vitest)
 cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
