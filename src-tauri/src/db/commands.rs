@@ -81,6 +81,18 @@ pub fn delete_repo(app: AppHandle, db: State<'_, Db>, id: i64) -> Result<(), Str
     Ok(())
 }
 
+/// Comandos rodados no terminal ao trocar para o repo (T33).
+#[tauri::command]
+pub fn get_repo_commands(db: State<'_, Db>, id: i64) -> Result<Vec<String>, String> {
+    with_db(&db, |c| store::repo_commands(c, id))
+}
+
+#[tauri::command]
+pub fn set_repo_commands(db: State<'_, Db>, id: i64, commands: Vec<String>) -> Result<(), String> {
+    db.with_mut(|c| store::set_repo_commands(c, id, &commands))
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn list_groups(db: State<'_, Db>) -> Result<Vec<Group>, String> {
     with_db(&db, store::list_groups)

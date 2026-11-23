@@ -368,6 +368,35 @@ pub fn recent_repo_ids(conn: &Connection, limit: usize, exclude: Option<i64>) ->
     Ok(ids)
 }
 
+/// Comandos rodados no terminal ao trocar para o repo, em ordem (T33).
+pub fn repo_commands(conn: &Connection, repo_id: i64) -> Result<Vec<String>> {
+    let mut stmt = conn
+        .prepare("SELECT command FROM repo_commands WHERE repo_id = ?1 ORDER BY sort_order, id")?;
+    let commands = stmt
+        .query_map([repo_id], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(commands)
+}
+
+/// Substitui os comandos do repo pela lista dada (linhas vazias são ignoradas).
+pub fn set_repo_commands(conn: &mut Connection, repo_id: i64, commands: &[String]) -> Result<()> {
+    let tx = conn.transaction()?;
+    tx.execute("DELETE FROM repo_commands WHERE repo_id = ?1", [repo_id])?;
+    for (i, command) in commands
+        .iter()
+        .map(|c| c.trim())
+        .filter(|c| !c.is_empty())
+        .enumerate()
+    {
+        tx.execute(
+            "INSERT INTO repo_commands (repo_id, command, sort_order) VALUES (?1, ?2, ?3)",
+            params![repo_id, command, i as i64],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
 pub fn get_setting(conn: &Connection, key: &str) -> Result<Option<String>> {
     Ok(conn
         .query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| {
@@ -559,6 +588,24 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM recent_switches", [], |r| r.get(0))
             .unwrap();
         assert_eq!(n, MAX_SWITCHES);
+    }
+
+    #[test]
+    fn comandos_do_repo_em_ordem() {
+        let (_d, mut conn) = conn();
+        let repo = create_repo(&conn, &input("a", "C:/r/a")).unwrap();
+        let cmds = vec![
+            "docker compose up -d".to_string(),
+            "  ".to_string(),
+            ".venv\\Scripts\\activate".to_string(),
+        ];
+        set_repo_commands(&mut conn, repo.id, &cmds).unwrap();
+        assert_eq!(
+            repo_commands(&conn, repo.id).unwrap(),
+            ["docker compose up -d", ".venv\\Scripts\\activate"]
+        );
+        set_repo_commands(&mut conn, repo.id, &["npm run dev".to_string()]).unwrap();
+        assert_eq!(repo_commands(&conn, repo.id).unwrap(), ["npm run dev"]);
     }
 
     #[test]

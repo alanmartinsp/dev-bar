@@ -61,6 +61,8 @@ pub fn run() {
             db::commands::update_repo,
             db::commands::set_pinned,
             db::commands::delete_repo,
+            db::commands::get_repo_commands,
+            db::commands::set_repo_commands,
             db::commands::list_groups,
             db::commands::create_group,
             db::commands::rename_group,

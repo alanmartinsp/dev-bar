@@ -7,9 +7,10 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
-use crate::db::store::StoredStatus;
+use crate::db::store::{self, StoredStatus};
+use crate::db::Db;
 use crate::window::{self, Mode};
 use crate::{monitor, project};
 
@@ -66,8 +67,12 @@ pub fn switch_repo(app: AppHandle, id: i64) -> Result<SwitchReport, String> {
 
     // O terminal primeiro: o `wt` abre de forma assíncrona, e o VS Code
     // focado logo depois é o que o usuário vê na frente.
+    let commands = app
+        .state::<Db>()
+        .with(|c| store::repo_commands(c, id))
+        .unwrap_or_default();
     let terminal = if folder.is_dir() {
-        match terminal::open(&folder) {
+        match terminal::open_with(&folder, &commands) {
             Ok(()) => Some(terminal::window_name(
                 &folder.file_name().unwrap_or_default().to_string_lossy(),
             )),

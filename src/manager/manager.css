@@ -525,3 +525,27 @@ select {
 .settings__narrow-toggle {
   max-width: 560px;
 }
+
+/* Comandos ao abrir (T33) */
+.commands {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.commands__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.commands__item code {
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 13px;
+}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, errorText, type FolderInfo, type Group, type Repo, type RepoInput } from "../api";
 
 /** O formulário edita um repo existente ou cadastra uma pasta recém-validada. */
@@ -39,6 +39,32 @@ export function RepoForm({ target, groups, onDone }: RepoFormProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   /** Nome do grupo sendo criado; `null` quando o campo de grupo mostra a lista. */
   const [newGroup, setNewGroup] = useState<string | null>(null);
+  /** Comandos rodados no terminal ao trocar para o repo (T33). */
+  const [commands, setCommands] = useState<string[]>([]);
+  const [newCommand, setNewCommand] = useState("");
+
+  const editId = target.kind === "edit" ? target.repo.id : null;
+  useEffect(() => {
+    if (editId === null) return;
+    api
+      .getRepoCommands(editId)
+      .then(setCommands)
+      .catch((e) => setError(errorText(e)));
+  }, [editId]);
+
+  const addCommand = () => {
+    if (!newCommand.trim()) return;
+    setCommands((list) => [...list, newCommand.trim()]);
+    setNewCommand("");
+  };
+  const moveCommand = (i: number, delta: number) =>
+    setCommands((list) => {
+      const next = [...list];
+      const j = i + delta;
+      if (j < 0 || j >= next.length) return list;
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
 
   const createGroup = async () => {
     if (!newGroup?.trim()) return;
@@ -76,6 +102,7 @@ export function RepoForm({ target, groups, onDone }: RepoFormProps) {
         target.kind === "edit"
           ? await api.updateRepo(target.repo.id, input)
           : await api.createRepo(input);
+      await api.setRepoCommands(saved.id, commands);
       onDone(saved);
     } catch (err) {
       setError(errorText(err));
@@ -175,6 +202,65 @@ export function RepoForm({ target, groups, onDone }: RepoFormProps) {
             ))}
           </select>
         </label>
+      </div>
+
+      <div className="field">
+        <span className="field__label">
+          Comandos ao abrir{" "}
+          <span className="field__hint">· rodam no terminal, em ordem, ao trocar para o repo</span>
+        </span>
+        {commands.length > 0 && (
+          <ol className="commands">
+            {commands.map((command, i) => (
+              <li key={`${i}-${command}`} className="commands__item">
+                <code>{command}</code>
+                <button
+                  type="button"
+                  className="btn btn--small"
+                  aria-label="Subir"
+                  disabled={i === 0}
+                  onClick={() => moveCommand(i, -1)}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--small"
+                  aria-label="Descer"
+                  disabled={i === commands.length - 1}
+                  onClick={() => moveCommand(i, 1)}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--small btn--danger"
+                  aria-label={`Remover ${command}`}
+                  onClick={() => setCommands((list) => list.filter((_, j) => j !== i))}
+                >
+                  ✕
+                </button>
+              </li>
+            ))}
+          </ol>
+        )}
+        <div className="new-group">
+          <input
+            className="field__input field__input--mono"
+            placeholder="ex.: docker compose up -d"
+            value={newCommand}
+            onChange={(e) => setNewCommand(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addCommand();
+              }
+            }}
+          />
+          <button type="button" className="btn" onClick={addCommand}>
+            Adicionar
+          </button>
+        </div>
       </div>
 
       <label className="toggle">

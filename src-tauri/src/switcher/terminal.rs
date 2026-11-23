@@ -18,6 +18,12 @@ pub enum Error {
 }
 
 pub fn open(folder: &Path) -> Result<(), Error> {
+    open_with(folder, &[])
+}
+
+/// Abre o terminal na pasta e, se houver, roda os comandos do repo em ordem
+/// (T33) numa sessão do PowerShell que continua aberta.
+pub fn open_with(folder: &Path, commands: &[String]) -> Result<(), Error> {
     if !folder.is_dir() {
         return Err(Error::MissingFolder(folder.display().to_string()));
     }
@@ -25,15 +31,38 @@ pub fn open(folder: &Path) -> Result<(), Error> {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let folder_arg = escape_wt(&folder.to_string_lossy());
 
-    process::spawn_detached("wt", ["-w", &window_name(&name), "-d", &folder_arg]).map_err(|e| {
+    process::spawn_detached("wt", wt_args(&window_name(&name), folder, commands)).map_err(|e| {
         if e.kind() == std::io::ErrorKind::NotFound {
             Error::NotInstalled
         } else {
             Error::Launch(e)
         }
     })
+}
+
+/// Argumentos do `wt`. Com comandos, abre `powershell -NoExit -Command "a; b"`.
+fn wt_args(window: &str, folder: &Path, commands: &[String]) -> Vec<String> {
+    let mut args = vec![
+        "-w".to_string(),
+        window.to_string(),
+        "-d".to_string(),
+        escape_wt(&folder.to_string_lossy()),
+    ];
+    let commands: Vec<&str> = commands
+        .iter()
+        .map(|c| c.trim())
+        .filter(|c| !c.is_empty())
+        .collect();
+    if !commands.is_empty() {
+        args.extend([
+            "powershell".to_string(),
+            "-NoExit".to_string(),
+            "-Command".to_string(),
+            escape_wt(&commands.join("; ")),
+        ]);
+    }
+    args
 }
 
 /// Nome da janela do terminal para um repo.
@@ -91,6 +120,35 @@ mod tests {
     #[test]
     fn escapa_ponto_e_virgula() {
         assert_eq!(escape_wt(r"C:\repos\a;b"), r"C:\repos\a\;b");
+    }
+
+    #[test]
+    fn sem_comandos_so_abre_a_pasta() {
+        assert_eq!(
+            wt_args("dev-bar-x", Path::new(r"C:\r\x"), &[]),
+            ["-w", "dev-bar-x", "-d", r"C:\r\x"]
+        );
+    }
+
+    #[test]
+    fn comandos_rodam_em_ordem_no_powershell() {
+        let cmds = vec![
+            "docker compose up -d".to_string(),
+            "npm run dev".to_string(),
+        ];
+        assert_eq!(
+            wt_args("dev-bar-x", Path::new(r"C:\r\x"), &cmds),
+            [
+                "-w",
+                "dev-bar-x",
+                "-d",
+                r"C:\r\x",
+                "powershell",
+                "-NoExit",
+                "-Command",
+                r"docker compose up -d\; npm run dev"
+            ]
+        );
     }
 
     #[test]

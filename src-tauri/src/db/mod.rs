@@ -26,6 +26,12 @@ impl Db {
         let conn = self.0.lock().unwrap_or_else(|e| e.into_inner());
         f(&conn)
     }
+
+    /// Como `with`, para operações que precisam de transação.
+    pub fn with_mut<T>(&self, f: impl FnOnce(&mut Connection) -> T) -> T {
+        let mut conn = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        f(&mut conn)
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
