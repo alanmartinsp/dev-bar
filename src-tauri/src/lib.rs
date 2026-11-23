@@ -31,8 +31,7 @@ pub fn run() {
             window::island_status,
             switcher::open_vscode,
             switcher::open_terminal,
-            switcher::switch_to,
-            switcher::dev_repos::dev_repos,
+            switcher::switch_repo,
             db::commands::list_repos,
             db::commands::create_repo,
             db::commands::update_repo,
@@ -51,6 +50,7 @@ pub fn run() {
             monitor::refresh_repo,
             monitor::preview_cron,
             project::current_project,
+            project::switcher_data,
             diagnostics::frontend_log,
         ])
         .run(tauri::generate_context!())

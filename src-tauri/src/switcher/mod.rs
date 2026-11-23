@@ -1,6 +1,5 @@
 //! Troca de contexto: focar ou abrir o VS Code e abrir o terminal na pasta.
 
-pub mod dev_repos;
 pub mod terminal;
 pub mod vscode;
 
@@ -8,9 +7,8 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
-use crate::db::{store, Db};
 use crate::{project, window};
 
 /// Foca a janela do VS Code com a pasta do repo ou abre uma nova.
@@ -28,8 +26,10 @@ pub fn open_terminal(path: String) -> Result<(), String> {
 /// Resultado de uma troca de projeto, com o tempo gasto no núcleo.
 #[derive(Debug, Serialize)]
 pub struct SwitchReport {
+    pub repo_id: i64,
     pub name: String,
     pub vscode: Option<vscode::Outcome>,
+    pub terminal: bool,
     pub errors: Vec<String>,
     pub elapsed_ms: u64,
 }
@@ -39,20 +39,21 @@ pub struct SwitchReport {
 /// Roda enquanto a ilha está em primeiro plano (o trocador está aberto), o que
 /// permite ao Windows aceitar a troca de foco para o VS Code.
 #[tauri::command]
-pub fn switch_to(app: AppHandle, path: String) -> SwitchReport {
+pub fn switch_repo(app: AppHandle, id: i64) -> Result<SwitchReport, String> {
     let start = Instant::now();
-    let folder = PathBuf::from(&path);
-    let name = folder
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or(path);
+    let target = project::by_id(&app, id).ok_or("repositório não encontrado")?;
+    let folder = PathBuf::from(&target.repo.path);
     let mut errors = Vec::new();
 
     // O terminal primeiro: o `wt` abre de forma assíncrona, e o VS Code
     // focado logo depois é o que o usuário vê na frente.
-    if let Err(e) = terminal::open(&folder) {
-        errors.push(e.to_string());
-    }
+    let terminal = match terminal::open(&folder) {
+        Ok(()) => true,
+        Err(e) => {
+            errors.push(e.to_string());
+            false
+        }
+    };
     let vscode = match vscode::focus_or_open(&folder) {
         Ok(outcome) => Some(outcome),
         Err(e) => {
@@ -62,24 +63,16 @@ pub fn switch_to(app: AppHandle, path: String) -> SwitchReport {
     };
 
     window::back_to_pill(&app);
-
-    // Repo cadastrado vira o projeto atual (o trocador provisório ainda usa caminhos).
-    let registered = app
-        .state::<Db>()
-        .with(store::list_repos)
-        .unwrap_or_default()
-        .into_iter()
-        .find(|r| folder == std::path::Path::new(&r.path));
-    if let Some(repo) = registered {
-        project::set_current(&app, repo.id);
-    }
+    project::set_current(&app, id);
 
     let report = SwitchReport {
-        name,
+        repo_id: id,
+        name: target.repo.name,
         vscode,
+        terminal,
         errors,
         elapsed_ms: start.elapsed().as_millis() as u64,
     };
     eprintln!("[dev-bar] troca: {report:?}");
-    report
+    Ok(report)
 }

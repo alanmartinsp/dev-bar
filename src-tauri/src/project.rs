@@ -1,4 +1,8 @@
-//! Projeto atual (T15): o último repo aberto pela ilha, com o status dele.
+//! Projetos: repos cadastrados com grupo e último status (T15, T19).
+//!
+//! O projeto atual é o último repo aberto pela ilha.
+
+use std::collections::HashMap;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -17,29 +21,37 @@ pub struct Project {
     pub status: Option<StoredStatus>,
 }
 
-/// Monta a visão de um repo com grupo e último status conhecido.
-pub fn project(app: &AppHandle, repo: Repo) -> Project {
-    let group = repo.group_id.and_then(|gid| {
-        app.state::<Db>()
-            .with(store::list_groups)
-            .ok()?
-            .into_iter()
-            .find(|g| g.id == gid)
-            .map(|g| g.name)
-    });
-    let status = monitor::status_of(app, repo.id);
-    Project {
-        repo,
-        group,
-        status,
-    }
+/// Todos os projetos, já com grupo e status (uma leitura de cada tabela).
+pub fn all(app: &AppHandle) -> Vec<Project> {
+    let db = app.state::<Db>();
+    let repos = db.with(store::list_repos).unwrap_or_default();
+    let groups: HashMap<i64, String> = db
+        .with(store::list_groups)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|g| (g.id, g.name))
+        .collect();
+    let statuses: HashMap<i64, StoredStatus> = monitor::statuses(app)
+        .into_iter()
+        .map(|s| (s.repo_id, s))
+        .collect();
+    repos
+        .into_iter()
+        .map(|repo| Project {
+            group: repo.group_id.and_then(|g| groups.get(&g).cloned()),
+            status: statuses.get(&repo.id).cloned(),
+            repo,
+        })
+        .collect()
+}
+
+pub fn by_id(app: &AppHandle, id: i64) -> Option<Project> {
+    all(app).into_iter().find(|p| p.repo.id == id)
 }
 
 pub fn current(app: &AppHandle) -> Option<Project> {
-    let db = app.state::<Db>();
-    let id = db.with(store::current_repo_id).ok()??;
-    let repo = db.with(|c| store::get_repo(c, id)).ok()?;
-    Some(project(app, repo))
+    let id = app.state::<Db>().with(store::current_repo_id).ok()??;
+    by_id(app, id)
 }
 
 /// Registra a troca e avisa a interface que o projeto atual mudou.
@@ -55,4 +67,24 @@ pub fn set_current(app: &AppHandle, repo_id: i64) {
 #[tauri::command]
 pub fn current_project(app: AppHandle) -> Option<Project> {
     current(&app)
+}
+
+/// Dados do trocador: todos os projetos e o id do atual.
+#[derive(Debug, Serialize)]
+pub struct SwitcherData {
+    pub current_id: Option<i64>,
+    pub projects: Vec<Project>,
+}
+
+/// Lido da memória do núcleo e do SQLite local: o trocador abre sem esperar git.
+#[tauri::command]
+pub fn switcher_data(app: AppHandle) -> SwitcherData {
+    SwitcherData {
+        current_id: app
+            .state::<Db>()
+            .with(store::current_repo_id)
+            .ok()
+            .flatten(),
+        projects: all(&app),
+    }
 }

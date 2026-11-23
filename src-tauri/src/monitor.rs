@@ -129,15 +129,6 @@ pub fn statuses(app: &AppHandle) -> Vec<StoredStatus> {
         .collect()
 }
 
-pub fn status_of(app: &AppHandle, repo_id: i64) -> Option<StoredStatus> {
-    app.state::<Monitor>()
-        .cache
-        .lock()
-        .unwrap()
-        .get(&repo_id)
-        .cloned()
-}
-
 /// Recalcula o status de um repo, com ou sem `git fetch` antes. Bloqueante.
 pub fn refresh(app: &AppHandle, repo: &Repo, fetch: bool) -> StoredStatus {
     let dir = Path::new(&repo.path);

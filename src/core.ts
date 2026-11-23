@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { Project } from "./api";
 
 /** Modo da ilha controlado pelo núcleo (evento `island-mode`). */
 export type Mode = "pill" | "expanded" | "switcher" | "switching" | "notification";
@@ -19,21 +20,22 @@ export const setIslandMode = (mode: Mode, restoreFocus = false) =>
 /** Fecha a ilha (`Esc`) e devolve o foco à janela que estava ativa antes. */
 export const closeSwitcher = () => invoke<void>("close_switcher");
 
-export type DevRepo = { name: string; path: string };
-export type DevRepos = { file: string; repos: DevRepo[] };
+export type SwitcherData = { current_id: number | null; projects: Project[] };
 
-/** Lista provisória de repos (T07), lida de `dev-repos.txt`. */
-export const devRepos = () => invoke<DevRepos>("dev_repos");
+/** Dados do trocador, lidos da memória do núcleo (sem esperar git). */
+export const switcherData = () => invoke<SwitcherData>("switcher_data");
 
 export type SwitchReport = {
+  repo_id: number;
   name: string;
   vscode: "focused" | "opened" | null;
+  terminal: boolean;
   errors: string[];
   elapsed_ms: number;
 };
 
 /** Troca para o repo: terminal na pasta e VS Code na frente. */
-export const switchTo = (path: string) => invoke<SwitchReport>("switch_to", { path });
+export const switchRepo = (id: number) => invoke<SwitchReport>("switch_repo", { id });
 
 export const openVscode = (path: string) => invoke<"focused" | "opened">("open_vscode", { path });
 export const openTerminal = (path: string) => invoke<void>("open_terminal", { path });
