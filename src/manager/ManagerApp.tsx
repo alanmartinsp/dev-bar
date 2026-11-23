@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorText, onEvent, REPOS_CHANGED, type Group, type Repo } from "../api";
 import { RepoList } from "./RepoList";
 import { RepoForm, type FormTarget } from "./RepoForm";
+import { SettingsPanel } from "./SettingsPanel";
 import "./manager.css";
 
 type Tab = "repos" | "settings";
@@ -114,7 +115,7 @@ export default function ManagerApp() {
         </main>
       ) : (
         <main className="mgr__body mgr__body--single">
-          <p className="mgr__empty">As configurações chegam na T28.</p>
+          <SettingsPanel />
         </main>
       )}
     </div>

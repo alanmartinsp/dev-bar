@@ -6,18 +6,20 @@ type PillProps = {
   project: Project | null;
   loaded: boolean;
   shortcutError: string | null;
+  /** Atalho do trocador, para o convite "Escolha um projeto". */
+  switcherKey: string;
   /** Clique na pílula abre a ilha expandida. */
   onOpen?: () => void;
 };
 
 /** Pílula em repouso: projeto, branch e status do projeto atual. */
-export function Pill({ project, loaded, shortcutError, onOpen }: PillProps) {
+export function Pill({ project, loaded, shortcutError, switcherKey, onOpen }: PillProps) {
   const sync = useSyncProgress();
   if (!project) {
     return (
       <div className="pill" role="status">
         <span className="pill__repo pill__repo--empty">
-          {loaded ? "Escolha um projeto · Ctrl+Alt+J" : "…"}
+          {loaded ? `Escolha um projeto · ${switcherKey}` : "…"}
         </span>
       </div>
     );

@@ -6,13 +6,15 @@ import { useSyncProgress } from "../hooks/useSyncProgress";
 
 type ExpandedProps = {
   project: Project;
+  /** Atalho do trocador mostrado no botão "Trocar projeto". */
+  switcherKey: string;
 };
 
 /**
  * Ilha expandida (T17): contexto do projeto atual e ações rápidas.
  * Pull (T24), Abrir repositório (T27) e Sincronizar todos (T25).
  */
-export function Expanded({ project }: ExpandedProps) {
+export function Expanded({ project, switcherKey }: ExpandedProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -122,7 +124,7 @@ export function Expanded({ project }: ExpandedProps) {
 
       <div className="expanded__footer">
         <button className="btn-wide btn-wide--primary" onClick={() => setIslandMode("switcher")}>
-          Trocar projeto · Ctrl+Alt+J
+          Trocar projeto · {switcherKey}
         </button>
         <button
           className="btn-wide"

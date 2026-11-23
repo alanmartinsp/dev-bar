@@ -8,7 +8,6 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
-use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 /// Rótulo da janela da ilha (definido em `tauri.conf.json`).
 pub const MAIN: &str = "main";
@@ -97,27 +96,22 @@ struct Inner {
     shortcut_error: Option<String>,
 }
 
-/// Atalho padrão para abrir o trocador (`Ctrl+Alt+J`). Fica configurável na T28.
-fn open_switcher_shortcut() -> Shortcut {
-    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyJ)
+/// Registra (ou limpa) o erro do atalho do trocador, mostrado na pílula.
+pub fn set_shortcut_error(app: &AppHandle, error: Option<String>) {
+    if let Some(state) = app.try_state::<IslandState>() {
+        state.0.lock().unwrap().shortcut_error = error.clone();
+    }
+    if let Err(e) = app.emit(SHORTCUT_ERROR_EVENT, error) {
+        log::error!("falha ao emitir {SHORTCUT_ERROR_EVENT}: {e}");
+    }
 }
 
-/// Plugin de atalho global com o tratamento do atalho do trocador.
-pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
-    tauri_plugin_global_shortcut::Builder::new()
-        .with_handler(|app, shortcut, event| {
-            if event.state() == ShortcutState::Pressed && *shortcut == open_switcher_shortcut() {
-                if let Err(e) = open_switcher(app) {
-                    log::error!("falha ao abrir o trocador: {e}");
-                }
-            }
-        })
-        .build()
-}
+/// Evento com o erro atual do atalho do trocador (`null` quando resolvido).
+pub const SHORTCUT_ERROR_EVENT: &str = "shortcut-error";
 
 /// Prepara a janela da ilha: tira do `Alt+Tab`, posiciona no topo do monitor
-/// principal, registra o atalho global e passa a mostrar a pílula só quando o
-/// cursor estiver sobre a área dela.
+/// principal e passa a mostrar a pílula só quando o cursor estiver sobre a
+/// área dela. Os atalhos globais ficam no módulo `shortcuts`.
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let win = main_window(app)?;
     platform::make_tool_window(&win)?;
@@ -129,12 +123,6 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         ..Inner::default()
     })));
     spawn_hover_watch(app.clone());
-
-    if let Err(e) = app.global_shortcut().register(open_switcher_shortcut()) {
-        let message = format!("Ctrl+Alt+J indisponível: {e}");
-        log::error!("{message}");
-        app.state::<IslandState>().0.lock().unwrap().shortcut_error = Some(message);
-    }
 
     let handle = app.clone();
     win.on_window_event(move |event| {
@@ -255,9 +243,8 @@ pub fn set_mode(app: &AppHandle, mode: Mode, restore_focus: bool) {
 }
 
 /// Abre o trocador (atalho global ou botão na expandida).
-fn open_switcher(app: &AppHandle) -> tauri::Result<()> {
+pub fn open_switcher(app: &AppHandle) {
     set_mode(app, Mode::Switcher, false);
-    Ok(())
 }
 
 /// Volta para a pílula sem mexer no foco (ex.: depois de uma troca, quando o

@@ -70,6 +70,7 @@ export const STATUS_CHANGED = "repo-status-changed";
 export const CURRENT_CHANGED = "current-changed";
 export const REPOS_CHANGED = "repos-changed";
 export const SETTINGS_CHANGED = "settings-changed";
+export const SHORTCUT_ERROR = "shortcut-error";
 
 export const api = {
   listRepos: () => invoke<Repo[]>("list_repos"),
@@ -93,6 +94,8 @@ export const api = {
   pullRepo: (id: number) => invoke<{ commits: number; status: StoredStatus }>("pull_repo", { id }),
   syncAll: () => invoke<SyncSummary>("sync_all"),
   openRepoPage: (id: number) => invoke<string>("open_repo_page", { id }),
+  setShortcut: (action: "open_switcher" | "toggle_pill", accel: string) =>
+    invoke<void>("set_shortcut", { action, accel }),
 };
 
 /** Escuta um evento do núcleo e devolve a função para parar de escutar. */

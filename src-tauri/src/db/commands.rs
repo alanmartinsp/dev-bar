@@ -124,6 +124,7 @@ pub fn set_setting(
     key: String,
     value: String,
 ) -> Result<(), String> {
+    validate_setting(&key, &value)?;
     with_db(&db, |c| store::set_setting(c, &key, &value))?;
     if key.starts_with("fetch.") {
         monitor::reschedule(&app);
@@ -132,4 +133,38 @@ pub fn set_setting(
         log::error!("falha ao emitir {SETTINGS_CHANGED}: {e}");
     }
     Ok(())
+}
+
+/// Recusa valores inválidos antes de gravar (o agendador depende deles).
+fn validate_setting(key: &str, value: &str) -> Result<(), String> {
+    match key {
+        "fetch.cron" => monitor::next_runs(value, 1).map(|_| ()),
+        "fetch.max_parallel" => match value.trim().parse::<usize>() {
+            Ok(n) if (1..=monitor::MAX_PARALLEL).contains(&n) => Ok(()),
+            _ => Err(format!(
+                "o paralelismo deve ser um número de 1 a {}",
+                monitor::MAX_PARALLEL
+            )),
+        },
+        "terminal.default" if value != "windows-terminal" => {
+            Err("no MVP, só o Windows Terminal é suportado".into())
+        }
+        _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_setting;
+
+    #[test]
+    fn valida_configuracoes_do_fetch() {
+        assert!(validate_setting("fetch.cron", "0 */2 * * *").is_ok());
+        assert!(validate_setting("fetch.cron", "a cada 2 horas").is_err());
+        assert!(validate_setting("fetch.max_parallel", "4").is_ok());
+        assert!(validate_setting("fetch.max_parallel", "0").is_err());
+        assert!(validate_setting("fetch.max_parallel", "9").is_err());
+        assert!(validate_setting("terminal.default", "windows-terminal").is_ok());
+        assert!(validate_setting("terminal.default", "cmd").is_err());
+    }
 }

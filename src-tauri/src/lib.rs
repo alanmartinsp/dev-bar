@@ -11,6 +11,7 @@ mod manager;
 mod monitor;
 mod process;
 mod project;
+mod shortcuts;
 mod switcher;
 mod window;
 
@@ -19,7 +20,7 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(window::shortcut_plugin())
+        .plugin(shortcuts::plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
@@ -27,12 +28,14 @@ pub fn run() {
             app.manage(actions::SyncState::default());
             monitor::setup(app.handle());
             window::setup(app.handle())?;
+            shortcuts::setup(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             window::set_island_size,
             window::close_switcher,
             window::set_island_mode,
+            shortcuts::set_shortcut,
             window::island_status,
             switcher::open_vscode,
             switcher::open_terminal,

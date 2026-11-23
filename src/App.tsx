@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { onEvent, SYNC_DONE, type SyncSummary } from "./api";
+import { onEvent, SHORTCUT_ERROR, SYNC_DONE, type SyncSummary } from "./api";
+import { useSettings } from "./hooks/useSettings";
+import { displayShortcut } from "./shortcutText";
 import { Pill } from "./components/Pill";
 import { Expanded } from "./components/Expanded";
 import { Switcher } from "./components/Switcher";
@@ -25,12 +27,15 @@ function App() {
   const [lastSwitch, setLastSwitch] = useState<SwitchReport | null>(null);
   const [lastSync, setLastSync] = useState<SyncSummary | null>(null);
   const { project, loaded } = useCurrentProject();
+  const { settings } = useSettings();
+  const switcherKey = displayShortcut(settings["shortcut.open_switcher"]);
   useIslandSize(islandRef);
 
   useEffect(() => {
     const offMode = onEvent<Mode>(MODE_EVENT, setMode);
     const offSwitch = onEvent<SwitchReport>(SWITCHED, setLastSwitch);
     const offSync = onEvent<SyncSummary>(SYNC_DONE, setLastSync);
+    const offShortcut = onEvent<string | null>(SHORTCUT_ERROR, setShortcutError);
     islandStatus()
       .then((s) => {
         setMode(s.mode);
@@ -41,6 +46,7 @@ function App() {
       offMode();
       offSwitch();
       offSync();
+      offShortcut();
     };
   }, []);
 
@@ -48,7 +54,7 @@ function App() {
   if (mode === "switcher") {
     content = <Switcher onClose={() => closeSwitcher()} onSwitched={setLastSwitch} />;
   } else if (mode === "expanded" && project) {
-    content = <Expanded project={project} />;
+    content = <Expanded project={project} switcherKey={switcherKey} />;
   } else if (mode === "switching" && lastSwitch) {
     content = <Switching report={lastSwitch} />;
   } else if (mode === "notification" && lastSync) {
@@ -59,6 +65,7 @@ function App() {
         project={project}
         loaded={loaded}
         shortcutError={shortcutError}
+        switcherKey={switcherKey}
         onOpen={() => setIslandMode("expanded")}
       />
     );
