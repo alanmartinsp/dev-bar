@@ -38,6 +38,31 @@ body,
   white-space: nowrap;
 }
 
+.switcher {
+  box-sizing: border-box;
+  width: 560px;
+  padding: 12px;
+  border-radius: 24px;
+  background: var(--pill-bg);
+}
+
+.switcher__search {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #2c2f36;
+  border-radius: 14px;
+  background: #14161a;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+}
+
+.switcher__search:focus {
+  border-color: #8ab4ff;
+}
+
 .pill__dot {
   width: 8px;
   height: 8px;

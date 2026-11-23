@@ -1,9 +1,16 @@
 //! Janela e atalho: janela da ilha sempre no topo e atalhos globais.
 
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
+use std::sync::Mutex;
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 /// Rótulo da janela da ilha (definido em `tauri.conf.json`).
 pub const MAIN: &str = "main";
+
+/// Evento emitido sempre que o modo da ilha muda.
+pub const MODE_EVENT: &str = "island-mode";
 
 /// Distância, em pixels lógicos, entre o topo da área de trabalho e a ilha.
 const TOP_MARGIN: f64 = 8.0;
@@ -21,14 +28,143 @@ pub const PILL_SIZE: IslandSize = IslandSize {
     height: 44.0,
 };
 
+/// Modo da ilha controlado pelo núcleo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    Pill,
+    Switcher,
+}
+
+/// Estado da janela compartilhado entre o atalho, os comandos e os eventos da janela.
+#[derive(Default)]
+pub struct IslandState(Mutex<Inner>);
+
+#[derive(Default)]
+struct Inner {
+    switcher_open: bool,
+    /// Janela que estava em primeiro plano antes de o trocador abrir (HWND como inteiro).
+    previous_foreground: Option<isize>,
+    /// Erro ao registrar o atalho global, mostrado na pílula.
+    shortcut_error: Option<String>,
+}
+
+/// Atalho padrão para abrir o trocador (`Ctrl+Alt+Espaço`). Fica configurável na T28.
+fn open_switcher_shortcut() -> Shortcut {
+    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space)
+}
+
+/// Plugin de atalho global com o tratamento do atalho do trocador.
+pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri_plugin_global_shortcut::Builder::new()
+        .with_handler(|app, shortcut, event| {
+            if event.state() == ShortcutState::Pressed && *shortcut == open_switcher_shortcut() {
+                if let Err(e) = open_switcher(app) {
+                    log::error!("falha ao abrir o trocador: {e}");
+                }
+            }
+        })
+        .build()
+}
+
 /// Prepara a janela da ilha: tira do `Alt+Tab`, posiciona no topo do monitor
-/// principal e mostra sem roubar o foco da janela ativa.
+/// principal, mostra sem roubar o foco e registra o atalho global.
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
+    app.manage(IslandState::default());
+
     let win = main_window(app)?;
     platform::make_tool_window(&win)?;
     place(&win, PILL_SIZE)?;
     platform::show_without_focus(&win)?;
+
+    if let Err(e) = app.global_shortcut().register(open_switcher_shortcut()) {
+        let message = format!("Ctrl+Alt+Espaço indisponível: {e}");
+        log::error!("{message}");
+        app.state::<IslandState>().0.lock().unwrap().shortcut_error = Some(message);
+    }
+
+    let handle = app.clone();
+    win.on_window_event(move |event| {
+        if let tauri::WindowEvent::Focused(false) = event {
+            // Clique fora do trocador: volta para a pílula sem mexer no foco,
+            // que já foi para onde o usuário clicou.
+            close_switcher_inner(&handle, false);
+        }
+    });
     Ok(())
+}
+
+pub fn main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    app.get_webview_window(MAIN)
+        .ok_or_else(|| tauri::Error::WindowNotFound)
+}
+
+/// Abre o trocador: guarda a janela ativa, ativa a ilha e avisa a interface.
+fn open_switcher(app: &AppHandle) -> tauri::Result<()> {
+    let win = main_window(app)?;
+    {
+        let state = app.state::<IslandState>();
+        let mut inner = state.0.lock().unwrap();
+        if !inner.switcher_open {
+            let current = platform::foreground_window();
+            let ours = platform::hwnd_value(&win)?;
+            inner.previous_foreground = current.filter(|h| *h != ours);
+            inner.switcher_open = true;
+        }
+    }
+    app.emit(MODE_EVENT, Mode::Switcher)?;
+    // O atalho global torna o dev-bar o processo em primeiro plano, o que
+    // permite ao Windows aceitar a ativação da ilha.
+    platform::activate(&win)?;
+    Ok(())
+}
+
+/// Fecha o trocador e volta para a pílula. Com `restore_focus`, devolve o
+/// foco para a janela que estava ativa antes de o trocador abrir.
+fn close_switcher_inner(app: &AppHandle, restore_focus: bool) {
+    let previous = {
+        let state = app.state::<IslandState>();
+        let mut inner = state.0.lock().unwrap();
+        if !inner.switcher_open {
+            return;
+        }
+        inner.switcher_open = false;
+        inner.previous_foreground.take()
+    };
+    if let Err(e) = app.emit(MODE_EVENT, Mode::Pill) {
+        log::error!("falha ao emitir {MODE_EVENT}: {e}");
+    }
+    if restore_focus {
+        if let Some(hwnd) = previous {
+            platform::restore_foreground(hwnd);
+        }
+    }
+}
+
+/// `Esc` no trocador: volta para a pílula e devolve o foco à janela anterior.
+#[tauri::command]
+pub fn close_switcher(app: AppHandle) {
+    close_switcher_inner(&app, true);
+}
+
+/// Modo atual e erro do atalho, para a interface se sincronizar ao carregar.
+#[derive(Serialize)]
+pub struct IslandStatus {
+    mode: Mode,
+    shortcut_error: Option<String>,
+}
+
+#[tauri::command]
+pub fn island_status(state: tauri::State<'_, IslandState>) -> IslandStatus {
+    let inner = state.0.lock().unwrap();
+    IslandStatus {
+        mode: if inner.switcher_open {
+            Mode::Switcher
+        } else {
+            Mode::Pill
+        },
+        shortcut_error: inner.shortcut_error.clone(),
+    }
 }
 
 /// Ajusta a janela ao tamanho do conteúdo do estado atual da ilha.
@@ -42,11 +178,6 @@ pub fn set_island_size(app: AppHandle, size: IslandSize) -> Result<(), String> {
     }
     let win = main_window(&app).map_err(|e| e.to_string())?;
     place(&win, size).map_err(|e| e.to_string())
-}
-
-pub fn main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
-    app.get_webview_window(MAIN)
-        .ok_or_else(|| tauri::Error::WindowNotFound)
 }
 
 /// Redimensiona a ilha e a mantém centralizada no topo do monitor principal.
@@ -86,10 +217,20 @@ fn top_center(
 #[cfg(windows)]
 mod platform {
     use tauri::WebviewWindow;
+    use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, SetWindowLongPtrW, ShowWindow, GWL_EXSTYLE, SW_SHOWNOACTIVATE,
-        WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+        GetForegroundWindow, GetWindowLongPtrW, IsIconic, IsWindow, SetForegroundWindow,
+        SetWindowLongPtrW, ShowWindow, GWL_EXSTYLE, SW_RESTORE, SW_SHOWNOACTIVATE, WS_EX_APPWINDOW,
+        WS_EX_TOOLWINDOW,
     };
+
+    fn from_value(value: isize) -> HWND {
+        HWND(value as *mut core::ffi::c_void)
+    }
+
+    pub fn hwnd_value(win: &WebviewWindow) -> tauri::Result<isize> {
+        Ok(win.hwnd()?.0 as isize)
+    }
 
     /// Janela de ferramenta: não aparece na barra de tarefas nem no `Alt+Tab`.
     pub fn make_tool_window(win: &WebviewWindow) -> tauri::Result<()> {
@@ -112,11 +253,47 @@ mod platform {
         }
         Ok(())
     }
+
+    /// Janela em primeiro plano agora, se houver.
+    pub fn foreground_window() -> Option<isize> {
+        // SAFETY: chamada sem parâmetros; pode retornar nulo.
+        let hwnd = unsafe { GetForegroundWindow() };
+        (!hwnd.0.is_null()).then_some(hwnd.0 as isize)
+    }
+
+    /// Traz a ilha para o primeiro plano com foco de teclado.
+    pub fn activate(win: &WebviewWindow) -> tauri::Result<()> {
+        let hwnd = win.hwnd()?;
+        // SAFETY: `hwnd` é a janela válida desta aplicação.
+        unsafe {
+            let _ = SetForegroundWindow(hwnd);
+        }
+        win.set_focus()
+    }
+
+    /// Devolve o primeiro plano a uma janela guardada, se ela ainda existir.
+    pub fn restore_foreground(value: isize) {
+        let hwnd = from_value(value);
+        // SAFETY: `IsWindow` valida o identificador antes de qualquer uso.
+        unsafe {
+            if !IsWindow(Some(hwnd)).as_bool() {
+                return;
+            }
+            if IsIconic(hwnd).as_bool() {
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+            }
+            let _ = SetForegroundWindow(hwnd);
+        }
+    }
 }
 
 #[cfg(not(windows))]
 mod platform {
     use tauri::WebviewWindow;
+
+    pub fn hwnd_value(_win: &WebviewWindow) -> tauri::Result<isize> {
+        Ok(0)
+    }
 
     pub fn make_tool_window(_win: &WebviewWindow) -> tauri::Result<()> {
         Ok(())
@@ -125,6 +302,16 @@ mod platform {
     pub fn show_without_focus(win: &WebviewWindow) -> tauri::Result<()> {
         win.show()
     }
+
+    pub fn foreground_window() -> Option<isize> {
+        None
+    }
+
+    pub fn activate(win: &WebviewWindow) -> tauri::Result<()> {
+        win.set_focus()
+    }
+
+    pub fn restore_foreground(_value: isize) {}
 }
 
 #[cfg(test)]
@@ -152,5 +339,14 @@ mod tests {
         let (x, y, _, _) = top_center(-1920, 40, 1920, PILL_SIZE, 1.0);
         assert_eq!(x, -1920 + (1920 - 420) / 2);
         assert_eq!(y, 48);
+    }
+
+    #[test]
+    fn modo_serializa_em_minusculas() {
+        assert_eq!(
+            serde_json::to_string(&Mode::Switcher).unwrap(),
+            "\"switcher\""
+        );
+        assert_eq!(serde_json::to_string(&Mode::Pill).unwrap(), "\"pill\"");
     }
 }
