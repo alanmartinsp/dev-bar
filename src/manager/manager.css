@@ -139,6 +139,35 @@ select {
   white-space: pre-wrap;
 }
 
+.mgr__warn {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #33290d;
+  color: var(--warn);
+}
+
+.confirm {
+  padding: 14px 16px;
+  border: 1px solid #5a2420;
+  border-radius: 12px;
+  background: #231211;
+}
+
+.confirm p {
+  margin: 0 0 12px;
+}
+
+.confirm code {
+  font-family: var(--mono);
+}
+
+.confirm__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .repo-list__group {
   margin-top: 20px;
 }

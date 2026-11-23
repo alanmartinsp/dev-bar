@@ -30,6 +30,8 @@ pub struct Repo {
     pub default_branch: String,
     pub pinned: bool,
     pub created_at: String,
+    /// A pasta deixou de existir no disco (calculado na leitura, não gravado).
+    pub missing: bool,
 }
 
 /// Dados editáveis de um repositório (cadastro e edição).
@@ -63,6 +65,7 @@ fn repo_from_row(row: &Row<'_>) -> rusqlite::Result<Repo> {
         default_branch: row.get(5)?,
         pinned: row.get(6)?,
         created_at: row.get(7)?,
+        missing: false,
     })
 }
 

@@ -11,10 +11,12 @@ export type Repo = {
   default_branch: string;
   pinned: boolean;
   created_at: string;
+  /** A pasta deixou de existir no disco. */
+  missing: boolean;
 };
 
 /** Dados editáveis de um repositório. */
-export type RepoInput = Omit<Repo, "id" | "created_at">;
+export type RepoInput = Omit<Repo, "id" | "created_at" | "missing">;
 
 export type Group = { id: number; name: string; sort_order: number };
 

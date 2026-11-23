@@ -29,7 +29,11 @@ fn changed(app: &AppHandle) {
 
 #[tauri::command]
 pub fn list_repos(db: State<'_, Db>) -> Result<Vec<Repo>, String> {
-    with_db(&db, store::list_repos)
+    let mut repos = with_db(&db, store::list_repos)?;
+    for repo in &mut repos {
+        repo.missing = !std::path::Path::new(&repo.path).is_dir();
+    }
+    Ok(repos)
 }
 
 #[tauri::command]

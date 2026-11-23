@@ -36,6 +36,7 @@ export function RepoList({ repos, groups, selectedId, onSelect }: RepoListProps)
                   <span className="repo-list__name">{repo.name}</span>
                   <span className="repo-list__path">{shortPath(repo.path)}</span>
                   {repo.pinned && <span className="repo-list__pin">fixado</span>}
+                  {repo.missing && <span className="repo-list__warn">⚠ pasta não encontrada</span>}
                 </button>
               </li>
             ))}

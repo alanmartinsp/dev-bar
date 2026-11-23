@@ -15,7 +15,7 @@ const BRANCHES = ["main", "master"];
 
 function initialInput(target: FormTarget): RepoInput {
   if (target.kind === "edit") {
-    const { id: _id, created_at: _created, ...input } = target.repo;
+    const { id: _id, created_at: _created, missing: _missing, ...input } = target.repo;
     return input;
   }
   const { info } = target;
@@ -33,6 +33,18 @@ export function RepoForm({ target, groups, onDone }: RepoFormProps) {
   const [input, setInput] = useState<RepoInput>(() => initialInput(target));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const remove = async () => {
+    if (target.kind !== "edit") return;
+    setError(null);
+    try {
+      await api.deleteRepo(target.repo.id);
+      onDone(null);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
 
   const detected = target.kind === "new" ? target.info.default_branch : null;
   const branchOptions = Array.from(new Set([...BRANCHES, input.default_branch]));
@@ -60,6 +72,12 @@ export function RepoForm({ target, groups, onDone }: RepoFormProps) {
     <form className="repo-form" onSubmit={save}>
       <p className="repo-form__kicker">{target.kind === "new" ? "Novo cadastro" : "Editando"}</p>
       <h2 className="repo-form__title">{input.name || "—"}</h2>
+
+      {target.kind === "edit" && target.repo.missing && (
+        <p className="mgr__warn" role="status">
+          ⚠ A pasta deste repositório não existe mais. Ele continua cadastrado até você remover.
+        </p>
+      )}
 
       <label className="field">
         <span className="field__label">Pasta do repositório</span>
@@ -131,8 +149,30 @@ export function RepoForm({ target, groups, onDone }: RepoFormProps) {
         </p>
       )}
 
+      {confirmDelete && (
+        <div className="confirm" role="alertdialog" aria-label="Confirmar remoção">
+          <p>
+            Remover <strong>{input.name}</strong> do dev-bar? Só o cadastro é apagado: a pasta{" "}
+            <code>{input.path}</code> continua no disco.
+          </p>
+          <div className="confirm__actions">
+            <button type="button" className="btn" onClick={() => setConfirmDelete(false)}>
+              Manter
+            </button>
+            <button type="button" className="btn btn--danger" onClick={remove}>
+              Remover cadastro
+            </button>
+          </div>
+        </div>
+      )}
+
       <footer className="repo-form__footer">
         <span className="repo-form__note">Salvo em dev-bar.db (SQLite local)</span>
+        {target.kind === "edit" && !confirmDelete && (
+          <button type="button" className="btn btn--danger" onClick={() => setConfirmDelete(true)}>
+            Remover
+          </button>
+        )}
         <button type="button" className="btn" onClick={() => onDone(null)}>
           Cancelar
         </button>
