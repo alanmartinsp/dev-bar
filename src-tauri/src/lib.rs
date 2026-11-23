@@ -15,6 +15,7 @@ pub fn run() {
             window::setup(app.handle())?;
             Ok(())
         })
+        .invoke_handler(tauri::generate_handler![window::set_island_size])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o dev-bar");
 }

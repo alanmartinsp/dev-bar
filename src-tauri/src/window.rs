@@ -31,6 +31,19 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Ajusta a janela ao tamanho do conteúdo do estado atual da ilha.
+///
+/// A janela tem sempre o tamanho exato do que está desenhado, então não há
+/// área transparente bloqueando cliques nas janelas de baixo (T03).
+#[tauri::command]
+pub fn set_island_size(app: AppHandle, size: IslandSize) -> Result<(), String> {
+    if !(size.width > 0.0 && size.height > 0.0) {
+        return Err(format!("tamanho inválido: {size:?}"));
+    }
+    let win = main_window(&app).map_err(|e| e.to_string())?;
+    place(&win, size).map_err(|e| e.to_string())
+}
+
 pub fn main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     app.get_webview_window(MAIN)
         .ok_or_else(|| tauri::Error::WindowNotFound)

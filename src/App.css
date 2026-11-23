@@ -14,15 +14,21 @@ html,
 body,
 #root {
   margin: 0;
-  height: 100%;
   background: transparent;
   overflow: hidden;
   user-select: none;
 }
 
+/* A janela acompanha o tamanho deste elemento (ver useIslandSize). */
+.island {
+  display: inline-block;
+  vertical-align: top;
+}
+
 .pill {
   box-sizing: border-box;
-  height: 100%;
+  width: 420px;
+  height: 44px;
   display: flex;
   align-items: center;
   gap: 10px;
