@@ -1,10 +1,10 @@
-/* Trocador de projetos */
+/* Trocador de projetos — compacto, para listas com dezenas de repos */
 .sw {
   box-sizing: border-box;
-  width: 660px;
-  padding: 12px;
+  width: 640px;
+  padding: 10px;
   border: 1px solid #1f2229;
-  border-radius: 24px;
+  border-radius: 22px;
   background: linear-gradient(180deg, #0b0c0f 0%, #000 100%);
 }
 
@@ -12,9 +12,9 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--surface);
   color: var(--muted);
   transition: border-color 120ms;
@@ -28,12 +28,12 @@
 .sw__search input {
   flex: 1;
   min-width: 0;
-  padding: 11px 0;
+  padding: 9px 0;
   border: 0;
   background: transparent;
   color: #f2f2f2;
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
   outline: none;
 }
 
@@ -44,7 +44,7 @@
 }
 
 .sw__hint {
-  margin: 10px 6px 2px;
+  margin: 8px 6px 2px;
   color: var(--muted);
   font-size: 13px;
 }
@@ -54,8 +54,8 @@
 }
 
 .sw__sections {
-  max-height: 430px;
-  margin-top: 4px;
+  max-height: 440px;
+  margin-top: 2px;
   overflow-y: auto;
 }
 
@@ -63,9 +63,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 12px 8px 4px;
+  margin: 8px 8px 2px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -77,14 +77,15 @@
   list-style: none;
 }
 
-/* Linha de projeto */
+/* Linha de projeto: uma só altura (34 px) */
 .row {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 7px 8px;
-  border-radius: 14px;
+  gap: 10px;
+  height: 34px;
+  padding: 0 6px;
+  border-radius: 10px;
   cursor: pointer;
   transition: background 100ms;
 }
@@ -97,8 +98,8 @@
   content: "";
   position: absolute;
   left: 0;
-  top: 10px;
-  bottom: 10px;
+  top: 8px;
+  bottom: 8px;
   width: 3px;
   border-radius: 3px;
   background: var(--accent);
@@ -109,45 +110,50 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: 10px;
   font-weight: 700;
 }
 
 .row__key {
   position: absolute;
   right: -5px;
-  bottom: -5px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 3px;
+  bottom: -4px;
+  min-width: 12px;
+  height: 13px;
+  padding: 0 2px;
   border: 2px solid #000;
-  border-radius: 6px;
+  border-radius: 5px;
   background: var(--accent);
   color: #0d1830;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
-  line-height: 16px;
+  line-height: 13px;
   text-align: center;
 }
 
+/* Nome, branch e grupo na mesma linha */
 .row__main {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   flex: 1;
   min-width: 0;
-  gap: 2px;
+  gap: 10px;
+  overflow: hidden;
 }
 
 .row__name {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex: none;
+  max-width: 60%;
+  gap: 6px;
   font-family: var(--mono);
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -155,16 +161,17 @@
 }
 
 .row__current {
-  padding: 1px 8px;
+  padding: 0 6px;
   border-radius: 999px;
   background: var(--info-bg);
   color: var(--info);
   font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
 }
 
 .row__pinned {
+  flex: none;
   color: #f2c94c;
   fill: #f2c94c;
 }
@@ -172,12 +179,14 @@
 .row__meta {
   display: flex;
   align-items: center;
-  gap: 5px;
+  min-width: 0;
+  gap: 4px;
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 11px;
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .row__group {
@@ -186,9 +195,9 @@
 
 .row__status {
   flex: none;
-  padding: 3px 10px;
+  padding: 2px 8px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -196,7 +205,7 @@
 /* Ações rápidas: discretas, ganham vida na linha ativa */
 .row__actions {
   display: flex;
-  gap: 2px;
+  gap: 1px;
   flex: none;
   opacity: 0.35;
   transition: opacity 120ms;
@@ -210,11 +219,11 @@
 .icon {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 9px;
+  border-radius: 8px;
   background: transparent;
   color: #c9cdd6;
   cursor: pointer;
@@ -242,8 +251,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 8px;
-  padding: 8px 6px 0;
+  margin-top: 6px;
+  padding: 6px 6px 0;
   border-top: 1px solid #1a1d23;
 }
 
@@ -272,13 +281,13 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 5px 12px;
   border: 1px solid #2a3a5c;
   border-radius: 999px;
   background: rgb(138 180 255 / 10%);
   color: var(--accent);
   font: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }

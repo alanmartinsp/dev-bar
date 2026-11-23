@@ -165,7 +165,7 @@ export function Switcher({ onClose, onSwitched }: SwitcherProps) {
   return (
     <div className="sw">
       <label className="sw__search">
-        <Search size={18} aria-hidden="true" />
+        <Search size={16} aria-hidden="true" />
         <input
           ref={inputRef}
           placeholder="Buscar projeto ou grupo…"
@@ -293,7 +293,7 @@ function ProjectRow({
           {repo.pinned && <Star className="row__pinned" size={12} aria-label="fixado" />}
         </span>
         <span className="row__meta">
-          <GitBranch size={12} aria-hidden="true" />
+          <GitBranch size={11} aria-hidden="true" />
           {status?.branch ?? "—"}
           {group && <span className="row__group">· {group}</span>}
         </span>
@@ -305,10 +305,10 @@ function ProjectRow({
 
       <span className="row__actions">
         <IconButton label="Abrir no VS Code" hint="Enter" onClick={onOpen}>
-          <Code2 size={16} />
+          <Code2 size={14} />
         </IconButton>
         <IconButton label="Abrir terminal na pasta" hint="Ctrl+T" onClick={onTerminal}>
-          <SquareTerminal size={16} />
+          <SquareTerminal size={14} />
         </IconButton>
         <IconButton
           label={repo.remote_url ? "Abrir repositório no navegador" : "Sem remoto origin"}
@@ -316,7 +316,7 @@ function ProjectRow({
           disabled={!repo.remote_url}
           onClick={onPage}
         >
-          <PageIcon size={16} />
+          <PageIcon size={14} />
         </IconButton>
         <IconButton
           label={repo.pinned ? "Desafixar" : "Fixar"}
@@ -324,7 +324,7 @@ function ProjectRow({
           pressed={repo.pinned}
           onClick={onPin}
         >
-          <Star size={16} fill={repo.pinned ? "currentColor" : "none"} />
+          <Star size={14} fill={repo.pinned ? "currentColor" : "none"} />
         </IconButton>
       </span>
     </li>
