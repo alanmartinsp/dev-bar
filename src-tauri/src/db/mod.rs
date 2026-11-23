@@ -3,7 +3,9 @@
 //! O esquema evolui por migrações versionadas, aplicadas na inicialização. A
 //! versão atual do banco fica em `PRAGMA user_version`.
 
+pub mod commands;
 mod migrations;
+pub mod store;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -16,10 +18,15 @@ const APP_DIR: &str = "dev-bar";
 const FILE_NAME: &str = "dev-bar.db";
 
 /// Conexão compartilhada com o banco, gerenciada pelo Tauri.
-pub struct Db(
-    #[expect(dead_code, reason = "lido pelos comandos de cadastro a partir da T09")]
-    pub  Mutex<Connection>,
-);
+pub struct Db(pub Mutex<Connection>);
+
+impl Db {
+    /// Executa `f` com a conexão, segurando o lock só durante a chamada.
+    pub fn with<T>(&self, f: impl FnOnce(&Connection) -> T) -> T {
+        let conn = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        f(&conn)
+    }
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

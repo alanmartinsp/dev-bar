@@ -26,6 +26,17 @@ pub fn run() {
             switcher::open_terminal,
             switcher::switch_to,
             switcher::dev_repos::dev_repos,
+            db::commands::list_repos,
+            db::commands::create_repo,
+            db::commands::update_repo,
+            db::commands::set_pinned,
+            db::commands::delete_repo,
+            db::commands::list_groups,
+            db::commands::create_group,
+            db::commands::rename_group,
+            db::commands::delete_group,
+            db::commands::get_settings,
+            db::commands::set_setting,
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o dev-bar");

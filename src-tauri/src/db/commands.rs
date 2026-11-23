@@ -1,0 +1,116 @@
+//! Comandos IPC do cadastro. Cada alteração emite `repos-changed`.
+
+use std::collections::BTreeMap;
+
+use rusqlite::Connection;
+use tauri::{AppHandle, Emitter, State};
+
+use super::store::{self, Group, Repo, RepoInput};
+use super::Db;
+
+/// Evento emitido depois de qualquer alteração no cadastro de repos ou grupos.
+pub const REPOS_CHANGED: &str = "repos-changed";
+
+/// Evento emitido depois de alterar configurações.
+pub const SETTINGS_CHANGED: &str = "settings-changed";
+
+fn with_db<T>(
+    db: &State<'_, Db>,
+    f: impl FnOnce(&Connection) -> store::Result<T>,
+) -> Result<T, String> {
+    db.with(f).map_err(|e| e.to_string())
+}
+
+fn changed(app: &AppHandle) {
+    if let Err(e) = app.emit(REPOS_CHANGED, ()) {
+        log::error!("falha ao emitir {REPOS_CHANGED}: {e}");
+    }
+}
+
+#[tauri::command]
+pub fn list_repos(db: State<'_, Db>) -> Result<Vec<Repo>, String> {
+    with_db(&db, store::list_repos)
+}
+
+#[tauri::command]
+pub fn create_repo(app: AppHandle, db: State<'_, Db>, input: RepoInput) -> Result<Repo, String> {
+    let repo = with_db(&db, |c| store::create_repo(c, &input))?;
+    changed(&app);
+    Ok(repo)
+}
+
+#[tauri::command]
+pub fn update_repo(
+    app: AppHandle,
+    db: State<'_, Db>,
+    id: i64,
+    input: RepoInput,
+) -> Result<Repo, String> {
+    let repo = with_db(&db, |c| store::update_repo(c, id, &input))?;
+    changed(&app);
+    Ok(repo)
+}
+
+#[tauri::command]
+pub fn set_pinned(app: AppHandle, db: State<'_, Db>, id: i64, pinned: bool) -> Result<(), String> {
+    with_db(&db, |c| store::set_pinned(c, id, pinned))?;
+    changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn delete_repo(app: AppHandle, db: State<'_, Db>, id: i64) -> Result<(), String> {
+    with_db(&db, |c| store::delete_repo(c, id))?;
+    changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn list_groups(db: State<'_, Db>) -> Result<Vec<Group>, String> {
+    with_db(&db, store::list_groups)
+}
+
+#[tauri::command]
+pub fn create_group(app: AppHandle, db: State<'_, Db>, name: String) -> Result<Group, String> {
+    let group = with_db(&db, |c| store::create_group(c, &name))?;
+    changed(&app);
+    Ok(group)
+}
+
+#[tauri::command]
+pub fn rename_group(
+    app: AppHandle,
+    db: State<'_, Db>,
+    id: i64,
+    name: String,
+) -> Result<(), String> {
+    with_db(&db, |c| store::rename_group(c, id, &name))?;
+    changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn delete_group(app: AppHandle, db: State<'_, Db>, id: i64) -> Result<(), String> {
+    with_db(&db, |c| store::delete_group(c, id))?;
+    changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_settings(db: State<'_, Db>) -> Result<BTreeMap<String, String>, String> {
+    with_db(&db, store::all_settings)
+}
+
+#[tauri::command]
+pub fn set_setting(
+    app: AppHandle,
+    db: State<'_, Db>,
+    key: String,
+    value: String,
+) -> Result<(), String> {
+    with_db(&db, |c| store::set_setting(c, &key, &value))?;
+    if let Err(e) = app.emit(SETTINGS_CHANGED, &key) {
+        log::error!("falha ao emitir {SETTINGS_CHANGED}: {e}");
+    }
+    Ok(())
+}
