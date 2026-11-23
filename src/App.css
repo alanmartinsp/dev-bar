@@ -481,3 +481,34 @@ body,
 .switching__hint {
   color: var(--muted);
 }
+
+/* Aviso de repo atrasado ao abrir (T23) */
+.behind {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.behind__text {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+}
+
+.behind__btn {
+  flex: none;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--warn);
+  color: var(--warn-bg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
