@@ -14,6 +14,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(window::shortcut_plugin())
         .setup(|app| {
+            db::setup(app.handle())?;
             window::setup(app.handle())?;
             Ok(())
         })
