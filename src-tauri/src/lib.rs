@@ -5,6 +5,7 @@
 
 mod db;
 mod git;
+mod process;
 mod switcher;
 mod window;
 
@@ -20,6 +21,7 @@ pub fn run() {
             window::set_island_size,
             window::close_switcher,
             window::island_status,
+            switcher::open_vscode,
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o dev-bar");

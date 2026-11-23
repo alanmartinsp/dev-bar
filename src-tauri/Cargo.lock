@@ -603,6 +603,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-global-shortcut",
+ "thiserror 2.0.21",
  "windows",
 ]
 
