@@ -20,7 +20,7 @@ pub fn hidden_command(program: impl AsRef<OsStr>) -> Command {
 }
 
 /// Inicia um programa e não espera ele terminar (ex.: abrir o VS Code).
-pub fn spawn_detached<I, S>(program: &str, args: I) -> std::io::Result<()>
+pub fn spawn_detached<I, S>(program: impl AsRef<OsStr>, args: I) -> std::io::Result<()>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,

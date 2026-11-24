@@ -37,7 +37,9 @@ export type SwitchReport = {
   repo_id: number;
   name: string;
   from: string | null;
-  vscode: "focused" | "opened" | null;
+  /** Nome do editor configurado (VS Code, VS Code Insiders...). */
+  editor_label: string;
+  editor: "focused" | "opened" | null;
   /** O terminal só abre na troca quando o repo tem "Comandos ao abrir". */
   terminal_requested: boolean;
   /** Nome da janela do Windows Terminal, se abriu. */
@@ -48,8 +50,9 @@ export type SwitchReport = {
   elapsed_ms: number;
 };
 
-/** Troca para o repo: terminal na pasta e VS Code na frente. */
+/** Troca para o repo: editor na frente (e terminal, se houver comandos). */
 export const switchRepo = (id: number) => invoke<SwitchReport>("switch_repo", { id });
 
-export const openVscode = (path: string) => invoke<"focused" | "opened">("open_vscode", { path });
+export const openEditor = (path: string) => invoke<"focused" | "opened">("open_editor", { path });
 export const openTerminal = (path: string) => invoke<void>("open_terminal", { path });
+export const openExplorer = (path: string) => invoke<void>("open_explorer", { path });

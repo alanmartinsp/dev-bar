@@ -9,6 +9,7 @@ import {
   Code2,
   ExternalLink,
   Folder,
+  FolderOpen,
   GitBranch,
   Github,
   Pencil,
@@ -21,10 +22,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { api, errorText, type Project } from "../api";
-import { openTerminal, switchRepo, switcherData, type SwitchReport } from "../core";
+import { openExplorer, openTerminal, switchRepo, switcherData, type SwitchReport } from "../core";
 import { fuzzyFilter } from "../fuzzy";
 import { pullBlocker, statusText } from "../statusText";
 import { useSyncProgress } from "../hooks/useSyncProgress";
+import { editorLabel, useSettings } from "../hooks/useSettings";
 import { avatarColors, initials } from "../avatar";
 import { CATEGORY_LABEL, categoryOf, type HealthCategory } from "../health";
 import "./switcher.css";
@@ -52,8 +54,8 @@ const FILTER_ICONS: Record<HealthCategory, LucideIcon> = {
 /**
  * Trocador de projetos (T19): busca aproximada por nome e grupo, navegação
  * por `↑`/`↓`, `Enter` abre o selecionado e `Esc` fecha. Cada linha tem ações
- * rápidas: pull (`Ctrl+U`), VS Code, terminal (`Ctrl+T`), página do repo (`Ctrl+O`)
- * e fixar (`Ctrl+P`). O rodapé tem o "Sincronizar todos".
+ * rápidas: pull (`Ctrl+U`), editor, terminal (`Ctrl+T`), Explorador de Arquivos
+ * (`Ctrl+E`), página do repo (`Ctrl+O`) e fixar (`Ctrl+P`). O rodapé tem o "Sincronizar todos".
  */
 export function Switcher({ initialFilter = null, onClose, onSwitched }: SwitcherProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -69,6 +71,7 @@ export function Switcher({ initialFilter = null, onClose, onSwitched }: Switcher
   const [notice, setNotice] = useState<string | null>(null);
   const [pullingId, setPullingId] = useState<number | null>(null);
   const sync = useSyncProgress();
+  const editor = editorLabel(useSettings().settings);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -178,6 +181,10 @@ export function Switcher({ initialFilter = null, onClose, onSwitched }: Switcher
     if (!project) return;
     openTerminal(project.repo.path).catch((e) => setError(errorText(e)));
   };
+  const openExplorerFor = (project: Project | undefined) => {
+    if (!project) return;
+    openExplorer(project.repo.path).catch((e) => setError(errorText(e)));
+  };
   /** Pull seguro (fast-forward); o núcleo confere de novo antes de executar. */
   const pullFor = (project: Project | undefined) => {
     if (!project || pullingId !== null) return;
@@ -239,9 +246,13 @@ export function Switcher({ initialFilter = null, onClose, onSwitched }: Switcher
 
   const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.ctrlKey && !e.altKey) {
-      const action = { p: togglePin, t: openTerminalFor, o: openPageFor, u: pullFor }[
-        e.key.toLowerCase()
-      ];
+      const action = {
+        p: togglePin,
+        t: openTerminalFor,
+        e: openExplorerFor,
+        o: openPageFor,
+        u: pullFor,
+      }[e.key.toLowerCase()];
       if (action) {
         e.preventDefault();
         action(flat[active]);
@@ -381,7 +392,9 @@ export function Switcher({ initialFilter = null, onClose, onSwitched }: Switcher
                       selected={i === active}
                       onHover={() => setSelected(i)}
                       onOpen={() => open(project)}
+                      editor={editor}
                       onTerminal={() => openTerminalFor(project)}
+                      onExplorer={() => openExplorerFor(project)}
                       onPull={() => pullFor(project)}
                       pulling={pullingId === project.repo.id}
                       onPage={() => openPageFor(project)}
@@ -450,7 +463,10 @@ type ProjectRowProps = {
   selected: boolean;
   onHover: () => void;
   onOpen: () => void;
+  /** Nome do editor configurado. */
+  editor: string;
   onTerminal: () => void;
+  onExplorer: () => void;
   onPull: () => void;
   pulling: boolean;
   onPage: () => void;
@@ -464,7 +480,9 @@ function ProjectRow({
   selected,
   onHover,
   onOpen,
+  editor,
   onTerminal,
+  onExplorer,
   onPull,
   pulling,
   onPage,
@@ -525,11 +543,14 @@ function ProjectRow({
         >
           <ArrowDownToLine size={14} className={pulling ? "pulse" : undefined} />
         </IconButton>
-        <IconButton label="Abrir no VS Code" hint="Enter" onClick={onOpen}>
+        <IconButton label={`Abrir no ${editor}`} hint="Enter" onClick={onOpen}>
           <Code2 size={14} />
         </IconButton>
         <IconButton label="Abrir terminal na pasta" hint="Ctrl+T" onClick={onTerminal}>
           <SquareTerminal size={14} />
+        </IconButton>
+        <IconButton label="Abrir no Explorador de Arquivos" hint="Ctrl+E" onClick={onExplorer}>
+          <FolderOpen size={14} />
         </IconButton>
         <IconButton
           label={repo.remote_url ? "Abrir repositório no navegador" : "Sem remoto origin"}

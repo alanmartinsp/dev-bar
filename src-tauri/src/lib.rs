@@ -4,6 +4,7 @@
 //! aqui, exposto por comandos IPC e devolvido por eventos.
 
 mod actions;
+mod apps;
 mod db;
 mod diagnostics;
 mod git;
@@ -54,8 +55,11 @@ pub fn run() {
             window::set_island_mode,
             shortcuts::set_shortcut,
             window::island_status,
-            switcher::open_vscode,
+            switcher::open_editor,
             switcher::open_terminal,
+            switcher::open_explorer,
+            apps::list_apps,
+            apps::pick_program,
             switcher::switch_repo,
             db::commands::list_repos,
             db::commands::create_repo,

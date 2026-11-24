@@ -3,13 +3,15 @@ import {
   AlertTriangle,
   Code2,
   ExternalLink,
+  FolderOpen,
   Github,
   GitBranch,
   SquareTerminal,
   Trash2,
 } from "lucide-react";
 import { api, errorText, type Group, type Repo, type StoredStatus } from "../api";
-import { openTerminal, openVscode } from "../core";
+import { openEditor, openExplorer, openTerminal } from "../core";
+import { editorLabel, useSettings } from "../hooks/useSettings";
 import { statusText, timeAgo } from "../statusText";
 import { BranchField, CommandsEditor, GroupField, RepoAvatar } from "./repoFields";
 import { useRepoDraft } from "./useRepoDraft";
@@ -29,6 +31,7 @@ export function RepoDetail({ repo, status, groups, onSaved, onRemoved }: RepoDet
   const [confirmDelete, setConfirmDelete] = useState(false);
   const text = statusText(status, repo.default_branch);
   const PageIcon = repo.remote_url?.includes("github.com") ? Github : ExternalLink;
+  const editor = editorLabel(useSettings().settings);
 
   const act = (action: Promise<unknown>) => action.catch((e) => draft.setError(errorText(e)));
 
@@ -57,10 +60,10 @@ export function RepoDetail({ repo, status, groups, onSaved, onRemoved }: RepoDet
             type="button"
             className="btn"
             disabled={repo.missing}
-            onClick={() => act(openVscode(repo.path))}
+            onClick={() => act(openEditor(repo.path))}
           >
             <Code2 size={15} aria-hidden="true" />
-            VS Code
+            {editor}
           </button>
           <button
             type="button"
@@ -70,6 +73,16 @@ export function RepoDetail({ repo, status, groups, onSaved, onRemoved }: RepoDet
           >
             <SquareTerminal size={15} aria-hidden="true" />
             Terminal
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={repo.missing}
+            title="Abrir no Explorador de Arquivos"
+            onClick={() => act(openExplorer(repo.path))}
+          >
+            <FolderOpen size={15} aria-hidden="true" />
+            Pasta
           </button>
           <button
             type="button"

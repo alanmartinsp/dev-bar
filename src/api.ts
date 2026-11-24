@@ -64,6 +64,16 @@ export type SyncSummary = {
 
 export type SyncProgress = { done: number; total: number };
 
+/** Editor ou terminal conhecido; `path` é `null` quando não está instalado. */
+export type AppChoice = { id: string; label: string; path: string | null };
+
+export type AppsInfo = {
+  editors: AppChoice[];
+  terminals: AppChoice[];
+  /** Todos os shells abrem dentro do Windows Terminal. */
+  windows_terminal: boolean;
+};
+
 export const SYNC_PROGRESS = "sync-progress";
 export const SYNC_DONE = "sync-done";
 export const STATUS_CHANGED = "repo-status-changed";
@@ -99,6 +109,8 @@ export const api = {
   getRepoCommands: (id: number) => invoke<string[]>("get_repo_commands", { id }),
   setRepoCommands: (id: number, commands: string[]) =>
     invoke<void>("set_repo_commands", { id, commands }),
+  listApps: () => invoke<AppsInfo>("list_apps"),
+  pickProgram: () => invoke<string | null>("pick_program"),
   getAutostart: () => invoke<boolean>("get_autostart"),
   setAutostart: (enabled: boolean) => invoke<void>("set_autostart", { enabled }),
 };

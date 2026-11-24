@@ -1,23 +1,26 @@
-//! Focar ou abrir o VS Code de um repo (T05).
+//! Focar ou abrir o editor de um repo (T05).
 //!
-//! Procura entre as janelas do VS Code uma cujo título indique a pasta do repo
+//! O editor vem das configurações (VS Code, Insiders, Cursor... ou um caminho
+//! próprio). Para os editores da família do VS Code, procura entre as janelas
+//! abertas uma cujo título indique a pasta do repo
 //! (`<arquivo> - <pasta> - Visual Studio Code`). Se houver exatamente uma, ela
-//! vem para frente. Senão, roda `code <pasta>`, que reaproveita a janela já
+//! vem para frente. Senão, roda `<editor> <pasta>`, que reaproveita a janela já
 //! aberta com aquela pasta ou abre uma nova.
 
 use std::path::Path;
 
 use serde::Serialize;
 
+use crate::apps::EditorTarget;
 use crate::process;
 
-/// O que foi feito para trazer o VS Code do repo.
+/// O que foi feito para trazer o editor do repo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Outcome {
     /// A janela já aberta veio para frente.
     Focused,
-    /// `code <pasta>` foi executado.
+    /// `<editor> <pasta>` foi executado.
     Opened,
 }
 
@@ -25,14 +28,14 @@ pub enum Outcome {
 pub enum Error {
     #[error("a pasta não existe: {0}")]
     MissingFolder(String),
-    #[error("não foi possível rodar o `code` (o VS Code está no PATH?): {0}")]
-    Launch(#[from] std::io::Error),
+    #[error("não foi possível abrir {program}: {source}")]
+    Launch {
+        program: String,
+        source: std::io::Error,
+    },
 }
 
-/// Sufixos que o VS Code põe no fim do título da janela.
-const APP_SUFFIXES: [&str; 2] = [" - Visual Studio Code - Insiders", " - Visual Studio Code"];
-
-pub fn focus_or_open(folder: &Path) -> Result<Outcome, Error> {
+pub fn focus_or_open(folder: &Path, editor: &EditorTarget) -> Result<Outcome, Error> {
     if !folder.is_dir() {
         return Err(Error::MissingFolder(folder.display().to_string()));
     }
@@ -41,33 +44,31 @@ pub fn focus_or_open(folder: &Path) -> Result<Outcome, Error> {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
 
-    let windows = platform::code_windows();
-    let matches: Vec<_> = windows
-        .iter()
-        .filter(|w| title_matches(&w.title, &name))
-        .collect();
+    if let Some((exe, suffix)) = editor.window {
+        let windows = platform::editor_windows(exe, suffix);
+        let matches: Vec<_> = windows
+            .iter()
+            .filter(|w| title_matches(&w.title, &name, suffix))
+            .collect();
 
-    if let [only] = matches.as_slice() {
-        if platform::focus(only.hwnd) {
-            return Ok(Outcome::Focused);
+        if let [only] = matches.as_slice() {
+            if platform::focus(only.hwnd) {
+                return Ok(Outcome::Focused);
+            }
         }
     }
 
-    // Nenhuma, várias ou falha ao focar: `code <pasta>` reaproveita a janela
-    // existente com essa pasta ou abre uma nova.
-    process::spawn_detached(code_program(), [folder])?;
+    // Nenhuma, várias ou falha ao focar: `<editor> <pasta>` reaproveita a
+    // janela existente com essa pasta ou abre uma nova.
+    process::spawn_detached(&editor.program, [folder]).map_err(|source| Error::Launch {
+        program: editor.label.clone(),
+        source,
+    })?;
     Ok(Outcome::Opened)
 }
 
-fn code_program() -> &'static str {
-    if cfg!(windows) {
-        "code.cmd"
-    } else {
-        "code"
-    }
-}
-
-/// Indica se o título de uma janela do VS Code corresponde à pasta `folder`.
+/// Indica se o título de uma janela do editor (terminado em `suffix`)
+/// corresponde à pasta `folder`.
 ///
 /// Formatos do título padrão (`window.title`), separados por ` - `:
 /// - `<pasta> - Visual Studio Code`
@@ -76,11 +77,11 @@ fn code_program() -> &'static str {
 ///
 /// O arquivo pode vir com `●` (alterado) e a pasta com sufixo de remoto,
 /// como `crm-api [WSL: Ubuntu]`.
-pub fn title_matches(title: &str, folder: &str) -> bool {
+pub fn title_matches(title: &str, folder: &str, suffix: &str) -> bool {
     if folder.is_empty() {
         return false;
     }
-    let Some(rest) = APP_SUFFIXES.iter().find_map(|s| title.strip_suffix(s)) else {
+    let Some(rest) = title.strip_suffix(suffix) else {
         return false;
     };
     let rest = rest.trim_start_matches(['●', ' ']);
@@ -99,16 +100,16 @@ fn strip_remote(segment: &str) -> &str {
     }
 }
 
-/// Janela de topo do VS Code.
+/// Janela de topo do editor.
 #[derive(Debug, Clone)]
-pub struct CodeWindow {
+pub struct EditorWindow {
     pub hwnd: isize,
     pub title: String,
 }
 
 #[cfg(windows)]
 mod platform {
-    use super::{CodeWindow, APP_SUFFIXES};
+    use super::EditorWindow;
     use windows::core::{BOOL, PWSTR};
     use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM};
     use windows::Win32::System::Threading::{
@@ -121,28 +122,32 @@ mod platform {
         SW_RESTORE,
     };
 
-    /// Executáveis do VS Code (estável e Insiders).
-    const CODE_EXES: [&str; 2] = ["code.exe", "code - insiders.exe"];
+    struct Search<'a> {
+        exe: &'a str,
+        suffix: &'a str,
+        found: Vec<EditorWindow>,
+    }
 
-    /// Lista as janelas de topo visíveis do VS Code.
-    pub fn code_windows() -> Vec<CodeWindow> {
-        let mut found: Vec<CodeWindow> = Vec::new();
-        // SAFETY: o ponteiro para `found` vive durante toda a chamada síncrona.
+    /// Lista as janelas de topo visíveis do editor (`exe` em minúsculas).
+    pub fn editor_windows(exe: &str, suffix: &str) -> Vec<EditorWindow> {
+        let mut search = Search {
+            exe,
+            suffix,
+            found: Vec::new(),
+        };
+        // SAFETY: o ponteiro para `search` vive durante toda a chamada síncrona.
         unsafe {
-            let _ = EnumWindows(
-                Some(collect),
-                LPARAM(&mut found as *mut Vec<CodeWindow> as isize),
-            );
+            let _ = EnumWindows(Some(collect), LPARAM(&mut search as *mut Search as isize));
         }
-        found
+        search.found
     }
 
     unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
-        // SAFETY: `lparam` é o `&mut Vec<CodeWindow>` passado em `code_windows`.
-        let found = unsafe { &mut *(lparam.0 as *mut Vec<CodeWindow>) };
+        // SAFETY: `lparam` é o `&mut Search` passado em `editor_windows`.
+        let search = unsafe { &mut *(lparam.0 as *mut Search) };
         if let Some(title) = unsafe { visible_title(hwnd) } {
-            if APP_SUFFIXES.iter().any(|s| title.ends_with(s)) && unsafe { is_code_process(hwnd) } {
-                found.push(CodeWindow {
+            if title.ends_with(search.suffix) && unsafe { is_process(hwnd, search.exe) } {
+                search.found.push(EditorWindow {
                     hwnd: hwnd.0 as isize,
                     title,
                 });
@@ -166,7 +171,7 @@ mod platform {
         }
     }
 
-    unsafe fn is_code_process(hwnd: HWND) -> bool {
+    unsafe fn is_process(hwnd: HWND, expected: &str) -> bool {
         let mut pid = 0u32;
         unsafe {
             GetWindowThreadProcessId(hwnd, Some(&mut pid));
@@ -188,7 +193,7 @@ mod platform {
             }
             let path = String::from_utf16_lossy(&buf[..size as usize]);
             let exe = path.rsplit('\\').next().unwrap_or_default().to_lowercase();
-            CODE_EXES.contains(&exe.as_str())
+            exe == expected
         }
     }
 
@@ -226,9 +231,9 @@ mod platform {
 
 #[cfg(not(windows))]
 mod platform {
-    use super::CodeWindow;
+    use super::EditorWindow;
 
-    pub fn code_windows() -> Vec<CodeWindow> {
+    pub fn editor_windows(_exe: &str, _suffix: &str) -> Vec<EditorWindow> {
         Vec::new()
     }
 
@@ -240,10 +245,19 @@ mod platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
+
+    const CODE: &str = " - Visual Studio Code";
+    const INSIDERS: &str = " - Visual Studio Code - Insiders";
+
+    /// Janela do VS Code estável.
+    fn code(title: &str, folder: &str) -> bool {
+        title_matches(title, folder, CODE)
+    }
 
     #[test]
     fn titulo_com_arquivo() {
-        assert!(title_matches(
+        assert!(code(
             ".prettierrc.json - dev-bar - Visual Studio Code",
             "dev-bar"
         ));
@@ -251,20 +265,17 @@ mod tests {
 
     #[test]
     fn titulo_sem_arquivo() {
-        assert!(title_matches("crm-api - Visual Studio Code", "crm-api"));
+        assert!(code("crm-api - Visual Studio Code", "crm-api"));
     }
 
     #[test]
     fn titulo_com_arquivo_alterado() {
-        assert!(title_matches(
-            "● index.ts - crm-api - Visual Studio Code",
-            "crm-api"
-        ));
+        assert!(code("● index.ts - crm-api - Visual Studio Code", "crm-api"));
     }
 
     #[test]
     fn titulo_com_perfil() {
-        assert!(title_matches(
+        assert!(code(
             "index.ts - crm-api - Trabalho - Visual Studio Code",
             "crm-api"
         ));
@@ -274,19 +285,25 @@ mod tests {
     fn titulo_insiders_e_remoto() {
         assert!(title_matches(
             "main.rs - crm-api [WSL: Ubuntu] - Visual Studio Code - Insiders",
-            "crm-api"
+            "crm-api",
+            INSIDERS
         ));
     }
 
     #[test]
+    fn estavel_nao_foca_janela_do_insiders() {
+        assert!(!code("crm-api - Visual Studio Code - Insiders", "crm-api"));
+    }
+
+    #[test]
     fn ignora_maiusculas_e_minusculas() {
-        assert!(title_matches("CRM-API - Visual Studio Code", "crm-api"));
+        assert!(code("CRM-API - Visual Studio Code", "crm-api"));
     }
 
     #[test]
     fn nao_confunde_arquivo_com_pasta() {
         // Arquivo `crm-api` aberto na pasta `outro-repo`.
-        assert!(!title_matches(
+        assert!(!code(
             "crm-api - outro-repo - Visual Studio Code",
             "crm-api"
         ));
@@ -294,28 +311,30 @@ mod tests {
 
     #[test]
     fn nao_confunde_prefixo_do_nome() {
-        assert!(!title_matches("crm-api-v2 - Visual Studio Code", "crm-api"));
+        assert!(!code("crm-api-v2 - Visual Studio Code", "crm-api"));
     }
 
     #[test]
     fn ignora_janelas_que_nao_sao_do_vscode() {
-        assert!(!title_matches("crm-api - Notepad", "crm-api"));
-        assert!(!title_matches("Visual Studio Code", "crm-api"));
+        assert!(!code("crm-api - Notepad", "crm-api"));
+        assert!(!code("Visual Studio Code", "crm-api"));
     }
 
     #[test]
     fn pasta_inexistente_da_erro() {
-        let err = focus_or_open(Path::new("Z:/nao/existe/dev-bar")).unwrap_err();
+        let editor = crate::apps::custom_editor(PathBuf::from("code.cmd"));
+        let err = focus_or_open(Path::new("Z:/nao/existe/dev-bar"), &editor).unwrap_err();
         assert!(matches!(err, Error::MissingFolder(_)));
     }
 
     /// Teste manual com o VS Code real:
-    /// `DEV_BAR_TEST_REPO=<pasta> cargo test -- --ignored foca_vscode_real`
+    /// `DEV_BAR_TEST_REPO=<pasta> cargo test -- --ignored foca_editor_real`
     #[test]
     #[ignore]
-    fn foca_vscode_real() {
+    fn foca_editor_real() {
         let path = std::env::var("DEV_BAR_TEST_REPO").expect("defina DEV_BAR_TEST_REPO");
-        let outcome = focus_or_open(Path::new(&path)).unwrap();
+        let editor = crate::apps::custom_editor(PathBuf::from("code.cmd"));
+        let outcome = focus_or_open(Path::new(&path), &editor).unwrap();
         println!("resultado: {outcome:?}");
     }
 }

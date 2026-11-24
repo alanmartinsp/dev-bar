@@ -164,8 +164,8 @@ fn validate_setting(key: &str, value: &str) -> Result<(), String> {
                 monitor::MAX_PARALLEL
             )),
         },
-        "terminal.default" if value != "windows-terminal" => {
-            Err("no MVP, só o Windows Terminal é suportado".into())
+        k if k.starts_with("editor.") || k == crate::apps::TERMINAL_KEY => {
+            crate::apps::validate(k, value)
         }
         k if k == window::POSITION_KEY && window::Anchor::parse(value).is_none() => {
             Err("a posição da ilha deve ser top ou right".into())
@@ -189,7 +189,9 @@ mod tests {
         assert!(validate_setting("fetch.max_parallel", "0").is_err());
         assert!(validate_setting("fetch.max_parallel", "9").is_err());
         assert!(validate_setting("terminal.default", "windows-terminal").is_ok());
-        assert!(validate_setting("terminal.default", "cmd").is_err());
+        assert!(validate_setting("terminal.default", "git-bash").is_ok());
+        assert!(validate_setting("terminal.default", "xterm").is_err());
+        assert!(validate_setting("editor.default", "vscode-insiders").is_ok());
         assert!(validate_setting("island.position", "right").is_ok());
         assert!(validate_setting("island.position", "left").is_err());
     }

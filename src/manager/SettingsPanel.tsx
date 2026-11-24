@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getVersion } from "@tauri-apps/api/app";
-import { AppWindow, Keyboard, Power, RefreshCw, type LucideIcon } from "lucide-react";
-import { api, errorText } from "../api";
+import { AppWindow, Keyboard, LayoutGrid, Power, RefreshCw, type LucideIcon } from "lucide-react";
+import { api, errorText, type AppsInfo } from "../api";
 import { useSettings, DEFAULT_SETTINGS } from "../hooks/useSettings";
 import { displayShortcut, shortcutFromEvent } from "../shortcutText";
 
@@ -9,6 +9,7 @@ type ShortcutAction = "open_switcher" | "toggle_pill";
 
 const SECTIONS: { id: string; label: string; icon: LucideIcon }[] = [
   { id: "ilha", label: "Ilha", icon: AppWindow },
+  { id: "aplicativos", label: "Aplicativos", icon: LayoutGrid },
   { id: "atalhos", label: "Atalhos", icon: Keyboard },
   { id: "fetch", label: "Busca automática", icon: RefreshCw },
   { id: "sistema", label: "Sistema", icon: Power },
@@ -20,7 +21,8 @@ const FIXED_SHORTCUTS = [
   ["Ctrl+U", "Pull seguro"],
   ["↑ ↓", "Navegar"],
   ["Ctrl+T", "Terminal"],
-  ["Enter", "Abrir no VS Code"],
+  ["Enter", "Abrir no editor"],
+  ["Ctrl+E", "Explorador de Arquivos"],
   ["Ctrl+O", "Página do repo"],
   ["Esc", "Fechar"],
   ["Ctrl+P", "Fixar"],
@@ -99,6 +101,10 @@ export function SettingsPanel() {
           </Row>
         </Section>
 
+        <Section id="aplicativos" title="Aplicativos">
+          <AppsRows settings={settings} />
+        </Section>
+
         <Section id="atalhos" title="Atalhos">
           <ShortcutRow
             action="open_switcher"
@@ -136,9 +142,6 @@ export function SettingsPanel() {
 
         <Section id="sistema" title="Sistema">
           <AutostartRow />
-          <Row title="Terminal" hint="Usado no Ctrl+T e nos comandos ao abrir.">
-            <span className="value">Windows Terminal</span>
-          </Row>
         </Section>
       </main>
     </div>
@@ -455,5 +458,126 @@ function AutostartRow() {
         }
       />
     </Row>
+  );
+}
+
+/** Valor do select que pede um programa por caminho. */
+const CUSTOM = "custom";
+
+/**
+ * Editor que abre os projetos (Enter no trocador) e shell do terminal
+ * (Ctrl+T e comandos ao abrir). Lista os conhecidos com o que foi detectado.
+ */
+function AppsRows({ settings }: { settings: Record<string, string> }) {
+  const [apps, setApps] = useState<AppsInfo | null>(null);
+  const [editorError, setEditorError] = useState<string | null>(null);
+  const [terminalError, setTerminalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api
+      .listApps()
+      .then(setApps)
+      .catch((e) => setEditorError(errorText(e)));
+  }, []);
+
+  const editorId = settings["editor.default"] ?? "vscode";
+  const customPath = settings["editor.custom_path"] ?? "";
+  const terminalId = settings["terminal.default"] ?? "windows-terminal";
+  const editor = apps?.editors.find((e) => e.id === editorId);
+  const terminal = apps?.terminals.find((t) => t.id === terminalId);
+
+  /** Escolhe o programa e só então passa a usar o editor personalizado. */
+  const pickCustom = () =>
+    api
+      .pickProgram()
+      .then(async (picked) => {
+        if (!picked) return;
+        await api.setSetting("editor.custom_path", picked);
+        await api.setSetting("editor.default", CUSTOM);
+        setEditorError(null);
+      })
+      .catch((e) => setEditorError(errorText(e)));
+
+  const chooseEditor = (id: string) => {
+    if (id === CUSTOM && !customPath) {
+      pickCustom();
+      return;
+    }
+    api
+      .setSetting("editor.default", id)
+      .then(() => setEditorError(null))
+      .catch((e) => setEditorError(errorText(e)));
+  };
+
+  const editorHint =
+    editorId === CUSTOM
+      ? customPath
+      : editor?.path
+        ? editor.path
+        : apps
+          ? "Não encontrado nas pastas padrão; será chamado pelo PATH."
+          : "Abre o projeto no Enter do trocador.";
+
+  const terminalHint = !apps
+    ? "Usado no Ctrl+T e nos comandos ao abrir."
+    : !apps.windows_terminal
+      ? null
+      : terminalId === "windows-terminal"
+        ? "Abre o perfil padrão do Windows Terminal. Comandos ao abrir rodam no PowerShell."
+        : terminal?.path
+          ? `Abre no Windows Terminal: ${terminal.path}`
+          : "Não encontrado neste computador.";
+
+  return (
+    <>
+      <Row title="Editor" hint={editorHint} error={editorError}>
+        <select
+          className="input input--small"
+          aria-label="Editor"
+          value={editorId}
+          onChange={(e) => chooseEditor(e.target.value)}
+        >
+          {(apps?.editors ?? []).map((e) => (
+            <option key={e.id} value={e.id} disabled={!e.path && e.id !== editorId}>
+              {e.path ? e.label : `${e.label} (não encontrado)`}
+            </option>
+          ))}
+          {!apps && <option value={editorId}>{editorId}</option>}
+          <option value={CUSTOM}>Outro programa…</option>
+        </select>
+        {editorId === CUSTOM && (
+          <button type="button" className="btn btn--small" onClick={pickCustom}>
+            Escolher…
+          </button>
+        )}
+      </Row>
+      <Row
+        title="Terminal"
+        hint={terminalHint ?? ""}
+        error={
+          terminalError ??
+          (apps && !apps.windows_terminal ? "O Windows Terminal (wt) não foi encontrado." : null)
+        }
+      >
+        <select
+          className="input input--small"
+          aria-label="Terminal"
+          value={terminalId}
+          onChange={(e) =>
+            api
+              .setSetting("terminal.default", e.target.value)
+              .then(() => setTerminalError(null))
+              .catch((err) => setTerminalError(errorText(err)))
+          }
+        >
+          {(apps?.terminals ?? []).map((t) => (
+            <option key={t.id} value={t.id} disabled={!t.path && t.id !== terminalId}>
+              {t.path ? t.label : `${t.label} (não encontrado)`}
+            </option>
+          ))}
+          {!apps && <option value={terminalId}>{terminalId}</option>}
+        </select>
+      </Row>
+    </>
   );
 }

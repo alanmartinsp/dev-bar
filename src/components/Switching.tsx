@@ -50,11 +50,11 @@ export function Switching({ report }: SwitchingProps) {
     return () => window.clearTimeout(timer);
   }, [failed, behind, pull.kind, report]);
 
-  const vscode =
-    report.vscode === "focused"
+  const editor =
+    report.editor === "focused"
       ? "janela já aberta trazida para frente"
-      : report.vscode === "opened"
-        ? "aberto com code <pasta>"
+      : report.editor === "opened"
+        ? "aberto na pasta"
         : "não abriu";
 
   return (
@@ -104,8 +104,9 @@ export function Switching({ report }: SwitchingProps) {
       )}
 
       <ul className="switching__steps">
-        <li className={report.vscode ? "ok" : "fail"}>
-          <span aria-hidden="true">{report.vscode ? "✓" : "✕"}</span> VS Code: {vscode}
+        <li className={report.editor ? "ok" : "fail"}>
+          <span aria-hidden="true">{report.editor ? "✓" : "✕"}</span> {report.editor_label}:{" "}
+          {editor}
         </li>
         {report.terminal_requested && (
           <li className={report.terminal ? "ok" : "fail"}>

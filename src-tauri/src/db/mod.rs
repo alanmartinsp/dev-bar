@@ -177,6 +177,7 @@ mod tests {
         assert_eq!(get("fetch.cron"), "0 */2 * * *");
         assert_eq!(get("fetch.max_parallel"), "4");
         assert_eq!(get("terminal.default"), "windows-terminal");
+        assert_eq!(get("editor.default"), "vscode");
     }
 
     #[test]

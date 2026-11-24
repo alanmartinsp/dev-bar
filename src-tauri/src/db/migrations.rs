@@ -70,6 +70,10 @@ const MIGRATIONS: &[&str] = &[
     r#"
     INSERT OR IGNORE INTO settings (key, value) VALUES ('island.position', 'top');
     "#,
+    // 3: editor que abre os projetos (o terminal já tinha `terminal.default`).
+    r#"
+    INSERT OR IGNORE INTO settings (key, value) VALUES ('editor.default', 'vscode');
+    "#,
 ];
 
 #[cfg(test)]

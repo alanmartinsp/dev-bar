@@ -6,8 +6,8 @@ Ilha dinâmica no topo da tela do Windows 11 que troca de projeto em cerca de 2 
 
 - Windows 11 (o instalador baixa o WebView2 se faltar)
 - `git` no PATH
-- VS Code com o comando `code` no PATH (no VS Code: *Shell Command: Install 'code' command in PATH*)
-- Windows Terminal (`wt`)
+- Um editor da família do VS Code (VS Code, Insiders, Cursor, Windsurf) ou outro programa escolhido em Configurações → Aplicativos
+- Windows Terminal (`wt`); o shell (perfil padrão, Git Bash, PowerShell, PowerShell 7 ou cmd) é escolhido em Configurações → Aplicativos
 
 ## Instalação
 
@@ -24,7 +24,7 @@ Os dados ficam em `%APPDATA%\dev-bar\dev-bar.db`. Desinstalar não apaga esse ar
 | Ver a saúde dos repos | Encoste o mouse no topo da tela (centro) ou na borda direita (meio), conforme a posição escolhida em Configurações |
 | Trocar de projeto | `Ctrl+Alt+J`, digite parte do nome ou use `1–4` para os recentes |
 | Abrir o trocador pelo mouse | Clique na pílula; clicar num número abre já filtrado (ex.: só os atrasados, com "Pull nos N") |
-| Ações rápidas no trocador | Botões em cada linha: pull (`Ctrl+U`), VS Code, terminal (`Ctrl+T`), página do repo (`Ctrl+O`) e fixar (`Ctrl+P`) |
+| Ações rápidas no trocador | Botões em cada linha: pull (`Ctrl+U`), editor (`Enter`), terminal (`Ctrl+T`), Explorador de Arquivos (`Ctrl+E`), página do repo (`Ctrl+O`) e fixar (`Ctrl+P`) |
 | Sincronizar todos | Botão na pílula ou no rodapé do trocador |
 | Ligar ou desligar a pílula | `Ctrl+Alt+H` ou menu da bandeja |
 | Cadastro e configurações | Menu da bandeja |
@@ -52,7 +52,8 @@ Testes manuais com programas reais (rodam só quando pedidos):
 
 ```powershell
 $env:DEV_BAR_TEST_REPO = "C:\caminho\do\repo"
-cargo test -- --ignored foca_vscode_real      # foca ou abre o VS Code
+cargo test -- --ignored foca_editor_real      # foca ou abre o VS Code
+cargo test -- --ignored lista_apps_real --nocapture  # editores e shells detectados
 cargo test -- --ignored abre_terminal_real    # abre o Windows Terminal
 cargo test -- --ignored tela_cheia_agora --nocapture
 ```
@@ -71,7 +72,8 @@ npm run tauri build
 - `src-tauri/src/` — núcleo em Rust:
   - `window` — janela da ilha, modos e visibilidade (hover, tela cheia)
   - `shortcuts` — atalhos globais configuráveis
-  - `switcher` — troca de contexto (VS Code e terminal)
+  - `switcher` — troca de contexto (editor, terminal e Explorador)
+  - `apps` — detecção e escolha do editor e do shell do terminal
   - `git` — status, pull seguro, inspeção de pastas e URL do remoto
   - `monitor` — fetch agendado (cron) e cache de status
   - `actions` — Pull, Sincronizar todos e Abrir repositório
