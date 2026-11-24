@@ -86,6 +86,7 @@ function App() {
         }}
         onSync={() => api.syncAll().catch((e) => console.error("sync_all falhou", e))}
         onAddRepo={() => api.openManager("add")}
+        onSettings={() => api.openManager("repos")}
       />
     );
   }

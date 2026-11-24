@@ -124,6 +124,37 @@
   color: var(--accent);
 }
 
+/* Configurações e abrir a lista */
+.hp__btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.hp__btn:hover {
+  background: #1c1f25;
+  color: #f2f2f2;
+}
+
+.hp__open {
+  color: #c9cdd6;
+}
+
+.hp--v .hp__open {
+  margin-bottom: 2px;
+}
+
+.hp--v .hp__btn:not(.hp__open) {
+  margin-top: 2px;
+}
+
 /* Sincronizando: progresso no próprio contorno */
 .hp--sync {
   gap: 10px;

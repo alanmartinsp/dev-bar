@@ -1,4 +1,14 @@
-import { AlertTriangle, ArrowDown, Check, Pencil, RefreshCw, type LucideIcon } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowDown,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  Pencil,
+  RefreshCw,
+  Settings,
+  type LucideIcon,
+} from "lucide-react";
 import type { SyncProgress } from "../api";
 import { CATEGORY_LABEL, type Health, type HealthCategory } from "../health";
 import { timeAgo } from "../statusText";
@@ -16,6 +26,8 @@ type HealthPillProps = {
   onOpen: (filter: HealthCategory | null) => void;
   onSync: () => void;
   onAddRepo: () => void;
+  /** Abre a janela do dev-bar (repositórios e configurações). */
+  onSettings: () => void;
 };
 
 const ITEMS: { category: HealthCategory; icon: LucideIcon; tone: string }[] = [
@@ -39,6 +51,7 @@ export function HealthPill({
   onOpen,
   onSync,
   onAddRepo,
+  onSettings,
 }: HealthPillProps) {
   const vertical = anchor === "right";
   const alert = health.problema > 0 || !!shortcutError;
@@ -71,6 +84,22 @@ export function HealthPill({
     );
   }
 
+  const OpenIcon = vertical ? ChevronLeft : ChevronDown;
+  const openButton = (
+    <button
+      type="button"
+      className="hp__btn hp__open"
+      aria-label={`Abrir a lista de projetos (${switcherKey})`}
+      title={`Abrir projetos (${switcherKey})`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen(null);
+      }}
+    >
+      <OpenIcon size={16} strokeWidth={2.4} aria-hidden="true" />
+    </button>
+  );
+
   return (
     <div
       className={`hp ${vertical ? "hp--v" : ""} ${alert ? "hp--alert" : ""}`}
@@ -79,6 +108,7 @@ export function HealthPill({
       title={shortcutError ?? `Abrir projetos (${switcherKey})`}
       onClick={() => onOpen(null)}
     >
+      {vertical && openButton}
       {ITEMS.filter((i) => i.category === "ok" || health[i.category] > 0).map(
         ({ category, icon: Icon, tone }) => (
           <button
@@ -114,6 +144,19 @@ export function HealthPill({
 
       <button
         type="button"
+        className="hp__btn"
+        aria-label="Abrir o dev-bar (repositórios e configurações)"
+        title="Abrir o dev-bar"
+        onClick={(e) => {
+          e.stopPropagation();
+          onSettings();
+        }}
+      >
+        <Settings size={14} aria-hidden="true" />
+      </button>
+
+      <button
+        type="button"
         className="hp__sync"
         aria-label="Sincronizar todos"
         title="Sincronizar todos: fetch em todos e pull só nos repos limpos na branch padrão"
@@ -124,6 +167,8 @@ export function HealthPill({
       >
         <RefreshCw size={14} aria-hidden="true" />
       </button>
+
+      {!vertical && openButton}
     </div>
   );
 }

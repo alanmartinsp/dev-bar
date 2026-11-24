@@ -15,6 +15,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Settings,
   SquareTerminal,
   Star,
   type LucideIcon,
@@ -130,6 +131,22 @@ export function Switcher({ initialFilter = null, onClose, onSwitched }: Switcher
     filter === "atras" ? sections[0].items.filter((p) => !pullDisabledReason(p)) : [];
   const flat = sections.flatMap((s) => s.items);
   const active = Math.min(selected, Math.max(flat.length - 1, 0));
+  const activeId = flat[active]?.repo.id;
+
+  // Mantém o selecionado visível rolando só a lista (scrollIntoView também
+  // rolaria a página e tiraria a busca do lugar).
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = listRef.current;
+    const row = activeId === undefined ? null : document.getElementById(`sw-${activeId}`);
+    if (!list || !row) return;
+    // A lista é `position: relative`, então offsetTop já é relativo a ela.
+    const top = row.offsetTop;
+    if (top < list.scrollTop) list.scrollTop = Math.max(0, top - 24);
+    else if (top + row.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTop = top + row.offsetHeight - list.clientHeight + 4;
+    }
+  }, [activeId]);
 
   const open = (project: Project | undefined) => {
     if (!project || busy) return;
@@ -340,7 +357,7 @@ export function Switcher({ initialFilter = null, onClose, onSwitched }: Switcher
         <p className="sw__hint">Nenhum projeto encontrado para “{query}”.</p>
       )}
 
-      <div id="switcher-list" role="listbox" className="sw__sections">
+      <div id="switcher-list" role="listbox" className="sw__sections" ref={listRef}>
         {sections
           .filter((s) => s.items.length > 0)
           .map((section) => (
@@ -384,19 +401,37 @@ export function Switcher({ initialFilter = null, onClose, onSwitched }: Switcher
         <span className="sw__keys">
           <kbd>↑↓</kbd> navegar <kbd>Enter</kbd> abrir <kbd>Esc</kbd> fechar
         </span>
-        <button
-          className="sw__sync"
-          disabled={!!sync}
-          title="Fetch em todos e pull só nos repos limpos na branch padrão"
-          onClick={syncAll}
-        >
-          <RefreshCw size={13} className={sync ? "spin" : undefined} aria-hidden="true" />
-          {sync ? `${sync.done}/${sync.total}` : "Sincronizar todos"}
-        </button>
-        <button className="sw__add" onClick={() => api.openManager("add")}>
-          <Plus size={14} aria-hidden="true" />
-          Adicionar
-        </button>
+        <span className="sw__actions">
+          <button
+            type="button"
+            className="sw__action"
+            disabled={!!sync}
+            aria-label="Sincronizar todos"
+            title="Sincronizar todos: fetch em todos e pull só nos repos limpos na branch padrão"
+            onClick={syncAll}
+          >
+            <RefreshCw size={14} className={sync ? "spin" : undefined} aria-hidden="true" />
+            {sync && `${sync.done}/${sync.total}`}
+          </button>
+          <button
+            type="button"
+            className="sw__action"
+            aria-label="Abrir o dev-bar (repositórios e configurações)"
+            title="Abrir o dev-bar"
+            onClick={() => api.openManager("repos")}
+          >
+            <Settings size={14} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="sw__action sw__action--primary"
+            aria-label="Adicionar repositório"
+            title="Adicionar repositório"
+            onClick={() => api.openManager("add")}
+          >
+            <Plus size={15} aria-hidden="true" />
+          </button>
+        </span>
       </footer>
     </div>
   );
