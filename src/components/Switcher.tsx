@@ -345,10 +345,12 @@ export function Switcher({ initialFilter = null, onClose, onSwitched }: Switcher
           .filter((s) => s.items.length > 0)
           .map((section) => (
             <section key={section.key}>
-              <h2 className="sw__title">
-                <section.icon size={12} aria-hidden="true" />
-                {section.title}
-              </h2>
+              {section.key !== "filter" && (
+                <h2 className="sw__title">
+                  <section.icon size={12} aria-hidden="true" />
+                  {section.title}
+                </h2>
+              )}
               <ul className="sw__list">
                 {section.items.map((project) => {
                   index += 1;
