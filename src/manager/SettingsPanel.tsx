@@ -1,122 +1,279 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { getVersion } from "@tauri-apps/api/app";
+import { AppWindow, Keyboard, Power, RefreshCw, type LucideIcon } from "lucide-react";
 import { api, errorText } from "../api";
 import { useSettings, DEFAULT_SETTINGS } from "../hooks/useSettings";
 import { displayShortcut, shortcutFromEvent } from "../shortcutText";
 
 type ShortcutAction = "open_switcher" | "toggle_pill";
 
-const SHORTCUTS: { action: ShortcutAction; key: string; label: string }[] = [
-  { action: "open_switcher", key: "shortcut.open_switcher", label: "Abrir o trocador" },
-  { action: "toggle_pill", key: "shortcut.toggle_pill", label: "Ligar ou desligar a pílula" },
+const SECTIONS: { id: string; label: string; icon: LucideIcon }[] = [
+  { id: "ilha", label: "Ilha", icon: AppWindow },
+  { id: "atalhos", label: "Atalhos", icon: Keyboard },
+  { id: "fetch", label: "Busca automática", icon: RefreshCw },
+  { id: "sistema", label: "Sistema", icon: Power },
 ];
 
 /** Atalhos dentro do trocador: fixos, só para consulta. */
 const FIXED_SHORTCUTS = [
-  ["1–4", "Abrir um dos 4 recentes (com a busca vazia)"],
-  ["↑ / ↓", "Navegar na lista"],
-  ["Enter", "Abrir o selecionado"],
-  ["Ctrl+U", "Pull no selecionado (só fast-forward, árvore limpa, branch padrão)"],
-  ["Ctrl+T", "Abrir o terminal na pasta do selecionado"],
-  ["Ctrl+O", "Abrir a página do repositório do selecionado"],
-  ["Ctrl+P", "Fixar ou desafixar o selecionado"],
-  ["Esc", "Voltar para a pílula"],
+  ["1–4", "Abrir um recente (busca vazia)"],
+  ["Ctrl+U", "Pull seguro"],
+  ["↑ ↓", "Navegar"],
+  ["Ctrl+T", "Terminal"],
+  ["Enter", "Abrir no VS Code"],
+  ["Ctrl+O", "Página do repo"],
+  ["Esc", "Fechar"],
+  ["Ctrl+P", "Fixar"],
 ];
 
-/** Aba Configurações (T28): atalhos, agenda do fetch, paralelismo e terminal. */
+/** Aba Configurações: cada opção é uma linha com explicação e controle. */
 export function SettingsPanel() {
   const { settings } = useSettings();
+  const scrollRef = useRef<HTMLElement>(null);
+  const [active, setActive] = useState(SECTIONS[0].id);
+  const [version, setVersion] = useState<string | null>(null);
+
+  useEffect(() => {
+    getVersion()
+      .then(setVersion)
+      .catch(() => setVersion(null));
+  }, []);
+
+  // Destaca no menu a seção que está no topo da área rolável.
+  useEffect(() => {
+    const root = scrollRef.current;
+    if (!root) return;
+    const onScroll = () => {
+      const top = root.getBoundingClientRect().top + 40;
+      let current = SECTIONS[0].id;
+      for (const s of SECTIONS) {
+        const el = document.getElementById(s.id);
+        if (el && el.getBoundingClientRect().top <= top) current = s.id;
+      }
+      if (root.scrollTop + root.clientHeight >= root.scrollHeight - 4) {
+        current = SECTIONS[SECTIONS.length - 1].id;
+      }
+      setActive(current);
+    };
+    root.addEventListener("scroll", onScroll);
+    return () => root.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
     <div className="settings">
-      <section className="settings__section">
-        <h2>Ilha</h2>
-        <PositionRow current={settings["island.position"]} />
-      </section>
-
-      <section className="settings__section">
-        <h2>Atalhos globais</h2>
-        {SHORTCUTS.map((s) => (
-          <ShortcutRow
-            key={s.action}
-            action={s.action}
-            label={s.label}
-            current={settings[s.key] ?? DEFAULT_SETTINGS[s.key]}
-          />
+      <nav className="settings__nav" aria-label="Seções">
+        {SECTIONS.map(({ id, label, icon: Icon }) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            className="navlink"
+            aria-current={active === id ? "true" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+              setActive(id);
+            }}
+          >
+            <Icon size={16} aria-hidden="true" />
+            {label}
+          </a>
         ))}
-        <h3>No trocador</h3>
-        <dl className="settings__fixed">
-          {FIXED_SHORTCUTS.map(([keys, what]) => (
-            <div key={keys}>
-              <dt>
-                <kbd>{keys}</kbd>
-              </dt>
-              <dd>{what}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+        <span className="spacer" />
+        {version && <span className="hint settings__version">dev-bar {version}</span>}
+      </nav>
 
-      <section className="settings__section">
-        <h2>Busca em segundo plano (fetch)</h2>
-        <CronRow current={settings["fetch.cron"]} />
-        <ParallelRow current={settings["fetch.max_parallel"]} />
-      </section>
+      <main className="settings__main" ref={scrollRef}>
+        <Section id="ilha" title="Ilha">
+          <Row
+            title="Posição"
+            hint="Onde a pílula aparece ao encostar o mouse. O trocador abre na mesma borda."
+          >
+            <PositionPicker current={settings["island.position"]} />
+          </Row>
+          <Row title="Pílula ativa" hint="Desligada, a ilha só abre pelo atalho do trocador.">
+            <SettingSwitch
+              label="Pílula ativa"
+              checked={settings["pill.hidden"] !== "true"}
+              onChange={(on) => api.setSetting("pill.hidden", on ? "false" : "true")}
+            />
+          </Row>
+        </Section>
 
-      <section className="settings__section">
-        <h2>Inicialização</h2>
-        <AutostartRow />
-      </section>
+        <Section id="atalhos" title="Atalhos">
+          <ShortcutRow
+            action="open_switcher"
+            title="Abrir o trocador"
+            hint="Atalho global, funciona em qualquer app."
+            current={
+              settings["shortcut.open_switcher"] ?? DEFAULT_SETTINGS["shortcut.open_switcher"]
+            }
+          />
+          <ShortcutRow
+            action="toggle_pill"
+            title="Ligar ou desligar a pílula"
+            hint="Atalho global."
+            current={settings["shortcut.toggle_pill"] ?? DEFAULT_SETTINGS["shortcut.toggle_pill"]}
+          />
+          <div className="fixed-keys">
+            <span className="eyebrow">Dentro do trocador</span>
+            <dl>
+              {FIXED_SHORTCUTS.map(([keys, what]) => (
+                <div key={keys}>
+                  <dt>
+                    <kbd>{keys}</kbd>
+                  </dt>
+                  <dd>{what}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </Section>
 
-      <section className="settings__section">
-        <h2>Terminal</h2>
-        <label className="field settings__narrow">
-          <span className="field__label">Terminal padrão</span>
-          <select className="field__input" value={settings["terminal.default"]} disabled>
-            <option value="windows-terminal">Windows Terminal</option>
-          </select>
-          <span className="field__hint">No MVP, só o Windows Terminal é suportado.</span>
-        </label>
-      </section>
+        <Section id="fetch" title="Busca automática (fetch)">
+          <CronRow current={settings["fetch.cron"]} />
+          <ParallelRow current={settings["fetch.max_parallel"]} />
+        </Section>
+
+        <Section id="sistema" title="Sistema">
+          <AutostartRow />
+          <Row title="Terminal" hint="Usado no Ctrl+T e nos comandos ao abrir.">
+            <span className="value">Windows Terminal</span>
+          </Row>
+        </Section>
+      </main>
     </div>
   );
 }
 
-/** Captura a combinação pressionada e troca o atalho na hora. */
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section id={id} className="sset">
+      <h2>{title}</h2>
+      <div className="card card--rows">{children}</div>
+    </section>
+  );
+}
+
+function Row({
+  title,
+  hint,
+  error,
+  top = false,
+  children,
+}: {
+  title: string;
+  hint: string;
+  error?: string | null;
+  top?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`srow ${top ? "srow--top" : ""}`}>
+      <div className="srow__text">
+        <span className="srow__title">{title}</span>
+        <span className={error ? "srow__error" : "hint"}>{error ?? hint}</span>
+      </div>
+      <div className="srow__control">{children}</div>
+    </div>
+  );
+}
+
+function SettingSwitch({
+  label,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => Promise<unknown>;
+}) {
+  return (
+    <input
+      type="checkbox"
+      role="switch"
+      className="switch"
+      aria-label={label}
+      checked={checked}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.checked).catch((err) => console.error(errorText(err)))}
+    />
+  );
+}
+
+const POSITIONS = [
+  { value: "top", label: "Topo" },
+  { value: "right", label: "Direita" },
+];
+
+function PositionPicker({ current }: { current: string }) {
+  return (
+    <div className="positions" role="radiogroup" aria-label="Posição da ilha">
+      {POSITIONS.map((p) => (
+        <button
+          key={p.value}
+          type="button"
+          role="radio"
+          aria-checked={(current ?? "top") === p.value}
+          className="position"
+          onClick={() => api.setSetting("island.position", p.value).catch(console.error)}
+        >
+          <span className={`position__screen position__screen--${p.value}`} aria-hidden="true">
+            <span />
+          </span>
+          {p.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Mostra o atalho como teclas; "Alterar" captura a próxima combinação. */
 function ShortcutRow({
   action,
-  label,
+  title,
+  hint,
   current,
 }: {
   action: ShortcutAction;
-  label: string;
+  title: string;
+  hint: string;
   current: string;
 }) {
   const [capturing, setCapturing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
 
   const save = (accel: string) => {
     setCapturing(false);
     api
       .setShortcut(action, accel)
-      .then(() => {
-        setError(null);
-        setSaved(true);
-      })
+      .then(() => setError(null))
       .catch((e) => setError(errorText(e)));
   };
 
   return (
-    <div className="settings__row">
-      <span className="settings__label">{label}</span>
-      <input
-        className="field__input field__input--mono settings__capture"
-        readOnly
-        aria-label={`Atalho para ${label}`}
-        value={capturing ? "Pressione o novo atalho…" : displayShortcut(current)}
-        onFocus={() => {
+    <Row
+      title={title}
+      hint={capturing ? "Pressione a nova combinação (Esc cancela)." : hint}
+      error={error}
+    >
+      <span className={`keys ${capturing ? "keys--capturing" : ""}`}>
+        {capturing ? (
+          <kbd>…</kbd>
+        ) : (
+          displayShortcut(current)
+            .split("+")
+            .map((k) => <kbd key={k}>{k}</kbd>)
+        )}
+      </span>
+      <button
+        type="button"
+        className="btn"
+        aria-label={`Alterar o atalho para ${title}`}
+        onClick={() => {
           setCapturing(true);
-          setSaved(false);
+          setError(null);
         }}
         onBlur={() => setCapturing(false)}
         onKeyDown={(e) => {
@@ -124,30 +281,37 @@ function ShortcutRow({
           e.preventDefault();
           if (e.key === "Escape") {
             setCapturing(false);
-            (e.target as HTMLInputElement).blur();
             return;
           }
           const accel = shortcutFromEvent(e.nativeEvent);
-          if (accel) {
-            save(accel);
-            (e.target as HTMLInputElement).blur();
-          }
+          if (accel) save(accel);
         }}
-      />
-      {saved && !error && <span className="settings__ok">✓ salvo</span>}
-      {error && <p className="settings__error">{error}</p>}
-    </div>
+      >
+        {capturing ? "Gravando…" : "Alterar"}
+      </button>
+    </Row>
   );
 }
 
-/** Expressão cron com prévia das próximas execuções. */
+const CRON_PRESETS = [
+  { label: "1 h", expr: "0 * * * *" },
+  { label: "2 h", expr: "0 */2 * * *" },
+  { label: "4 h", expr: "0 */4 * * *" },
+  { label: "Dias úteis 9h", expr: "0 9 * * 1-5" },
+];
+
+/** Frequência do fetch: opções prontas ou uma expressão cron. */
 function CronRow({ current }: { current: string }) {
+  const preset = CRON_PRESETS.find((p) => p.expr === current);
+  const [custom, setCustom] = useState(!preset);
   const [value, setValue] = useState(current);
   const [preview, setPreview] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
 
   useEffect(() => setValue(current), [current]);
+  useEffect(() => {
+    if (!CRON_PRESETS.some((p) => p.expr === current)) setCustom(true);
+  }, [current]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -166,61 +330,88 @@ function CronRow({ current }: { current: string }) {
   }, [value]);
 
   const save = (expr: string) =>
-    api
-      .setSetting("fetch.cron", expr)
-      .then(() => setSaved(true))
-      .catch((e) => setError(errorText(e)));
+    api.setSetting("fetch.cron", expr).catch((e) => setError(errorText(e)));
 
   return (
-    <div className="settings__row settings__row--stack">
-      <label className="field">
-        <span className="field__label">Agenda (expressão cron)</span>
-        <input
-          className="field__input field__input--mono"
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setSaved(false);
-          }}
-          aria-invalid={!!error}
-        />
-        <span className="field__hint">
-          {error ?? (preview.length ? `Próximas: ${preview.join(", ")}` : "…")}
+    <Row
+      top
+      title="Frequência"
+      hint="Busca novidades do remoto em segundo plano. Nunca altera seus arquivos."
+    >
+      <div className="cron">
+        <div className="presets" role="radiogroup" aria-label="Frequência do fetch">
+          {CRON_PRESETS.map((p) => (
+            <button
+              key={p.expr}
+              type="button"
+              role="radio"
+              aria-checked={!custom && current === p.expr}
+              className="preset"
+              onClick={() => {
+                setCustom(false);
+                setValue(p.expr);
+                save(p.expr);
+              }}
+            >
+              {p.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={custom}
+            className="preset"
+            onClick={() => setCustom(true)}
+          >
+            Personalizado
+          </button>
+        </div>
+        {custom && (
+          <div className="cron__custom">
+            <span className="hint">cron</span>
+            <input
+              className="input input--small mono"
+              aria-label="Expressão cron"
+              aria-invalid={!!error}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && !error && value !== current && save(value)}
+            />
+            <button
+              type="button"
+              className="btn btn--small btn--primary"
+              disabled={!!error || value === current}
+              onClick={() => save(value)}
+            >
+              Salvar
+            </button>
+          </div>
+        )}
+        <span className={error ? "srow__error" : "hint"}>
+          {error ??
+            (preview.length ? (
+              <>
+                Próximas: <span className="value">{preview.join(" · ")}</span>
+              </>
+            ) : (
+              "…"
+            ))}
         </span>
-      </label>
-      <div className="settings__buttons">
-        <button
-          className="btn"
-          onClick={() => {
-            setValue(DEFAULT_SETTINGS["fetch.cron"]);
-            save(DEFAULT_SETTINGS["fetch.cron"]);
-          }}
-        >
-          Restaurar padrão (a cada 2 h)
-        </button>
-        <button
-          className="btn btn--primary"
-          disabled={!!error || value === current}
-          onClick={() => save(value)}
-        >
-          Salvar agenda
-        </button>
-        {saved && <span className="settings__ok">✓ salvo</span>}
       </div>
-    </div>
+    </Row>
   );
 }
 
 function ParallelRow({ current }: { current: string }) {
   const [error, setError] = useState<string | null>(null);
   return (
-    <label className="field settings__narrow">
-      <span className="field__label">Repos buscados ao mesmo tempo</span>
+    <Row title="Repos ao mesmo tempo" hint="Menos paralelismo pesa menos na máquina." error={error}>
       <input
-        className="field__input"
-        type="number"
+        type="range"
+        className="range"
         min={1}
         max={8}
+        aria-label="Repos buscados ao mesmo tempo"
         value={current}
         onChange={(e) =>
           api
@@ -229,10 +420,8 @@ function ParallelRow({ current }: { current: string }) {
             .catch((err) => setError(errorText(err)))
         }
       />
-      <span className="field__hint">
-        {error ?? "De 1 a 8. Menos paralelismo pesa menos na máquina."}
-      </span>
-    </label>
+      <span className="value mono range__value">{current}</span>
+    </Row>
   );
 }
 
@@ -249,74 +438,22 @@ function AutostartRow() {
   }, []);
 
   return (
-    <label className="toggle settings__narrow-toggle">
-      <span>
-        <span className="toggle__title">Iniciar com o Windows</span>
-        <span className="toggle__hint">
-          {error ?? "O dev-bar abre sozinho ao entrar no Windows e fica na bandeja."}
-        </span>
-      </span>
-      <input
-        type="checkbox"
-        role="switch"
+    <Row
+      title="Iniciar com o Windows"
+      hint="Abre sozinho ao entrar e fica na bandeja."
+      error={error}
+    >
+      <SettingSwitch
+        label="Iniciar com o Windows"
         checked={!!enabled}
         disabled={enabled === null}
-        onChange={(e) => {
-          const next = e.target.checked;
+        onChange={(on) =>
           api
-            .setAutostart(next)
-            .then(() => setEnabled(next))
-            .catch((err) => setError(errorText(err)));
-        }}
+            .setAutostart(on)
+            .then(() => setEnabled(on))
+            .catch((err) => setError(errorText(err)))
+        }
       />
-    </label>
-  );
-}
-
-const POSITIONS = [
-  { value: "top", label: "Topo", hint: "Centralizada no topo da tela, na horizontal." },
-  {
-    value: "right",
-    label: "Direita",
-    hint: "No meio da borda direita, na vertical. O trocador abre encostado na mesma borda.",
-  },
-];
-
-/** Posição da ilha: topo ou borda direita, aplicada na hora. */
-function PositionRow({ current }: { current: string }) {
-  const [error, setError] = useState<string | null>(null);
-  const selected = POSITIONS.find((p) => p.value === current) ?? POSITIONS[0];
-  return (
-    <div className="settings__row settings__row--stack">
-      <span className="field__label" id="island-position">
-        Posição da ilha
-      </span>
-      <div className="segmented" role="radiogroup" aria-labelledby="island-position">
-        {POSITIONS.map((p) => (
-          <button
-            key={p.value}
-            type="button"
-            role="radio"
-            aria-checked={selected.value === p.value}
-            className="segmented__item"
-            onClick={() =>
-              api
-                .setSetting("island.position", p.value)
-                .then(() => setError(null))
-                .catch((e) => setError(errorText(e)))
-            }
-          >
-            <span
-              className={`segmented__preview segmented__preview--${p.value}`}
-              aria-hidden="true"
-            >
-              <span />
-            </span>
-            {p.label}
-          </button>
-        ))}
-      </div>
-      <span className="field__hint">{error ?? selected.hint}</span>
-    </div>
+    </Row>
   );
 }

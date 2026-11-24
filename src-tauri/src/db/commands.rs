@@ -144,6 +144,9 @@ pub fn set_setting(
     if key == window::POSITION_KEY {
         window::reposition(&app);
     }
+    if key == window::PILL_HIDDEN_KEY {
+        window::apply_pill_hidden(&app, value == "true");
+    }
     if let Err(e) = app.emit(SETTINGS_CHANGED, &key) {
         log::error!("falha ao emitir {SETTINGS_CHANGED}: {e}");
     }
@@ -166,6 +169,9 @@ fn validate_setting(key: &str, value: &str) -> Result<(), String> {
         }
         k if k == window::POSITION_KEY && window::Anchor::parse(value).is_none() => {
             Err("a posição da ilha deve ser top ou right".into())
+        }
+        k if k == window::PILL_HIDDEN_KEY && value != "true" && value != "false" => {
+            Err("pill.hidden deve ser true ou false".into())
         }
         _ => Ok(()),
     }

@@ -1,7 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { api, errorText, onEvent, REPOS_CHANGED, type Group, type Repo } from "../api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { Check, RefreshCw } from "lucide-react";
+import {
+  api,
+  errorText,
+  onEvent,
+  REPOS_CHANGED,
+  type FolderInfo,
+  type Group,
+  type Repo,
+} from "../api";
+import { lastFetch, useStatuses } from "../hooks/useStatuses";
+import { useSyncProgress } from "../hooks/useSyncProgress";
+import { timeAgo } from "../statusText";
+import { AddRepo } from "./AddRepo";
+import { RepoDetail } from "./RepoDetail";
 import { RepoList } from "./RepoList";
-import { RepoForm, type FormTarget } from "./RepoForm";
 import { SettingsPanel } from "./SettingsPanel";
 import "./manager.css";
 
@@ -13,9 +27,17 @@ export default function ManagerApp() {
   const [tab, setTab] = useState<Tab>(params.get("tab") === "settings" ? "settings" : "repos");
   const [repos, setRepos] = useState<Repo[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
-  const [target, setTarget] = useState<FormTarget | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  /** Pasta validada esperando cadastro: mostra a página "Adicionar". */
+  const [adding, setAdding] = useState<FolderInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const statusList = useStatuses();
+  const sync = useSyncProgress();
+
+  const statuses = useMemo(() => new Map(statusList.map((s) => [s.repo_id, s])), [statusList]);
+  const fetchedAt = lastFetch(statusList);
 
   const reload = useCallback(() => {
     Promise.all([api.listRepos(), api.listGroups()])
@@ -31,20 +53,44 @@ export default function ManagerApp() {
     return onEvent(REPOS_CHANGED, reload);
   }, [reload]);
 
-  const addRepo = useCallback(async () => {
+  // Sempre há um repo aberto à direita: o escolhido ou o primeiro da lista.
+  const selected = repos.find((r) => r.id === selectedId) ?? repos[0] ?? null;
+
+  const inspect = useCallback(async (folder: string) => {
     setError(null);
+    try {
+      const info = await api.inspectFolder(folder);
+      setAdding(info);
+      setTab("repos");
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }, []);
+
+  const pick = useCallback(async () => {
     setPicking(true);
     try {
       const folder = await api.pickFolder();
-      if (!folder) return;
-      const info = await api.inspectFolder(folder);
-      setTarget({ kind: "new", info });
+      if (folder) await inspect(folder);
     } catch (e) {
       setError(errorText(e));
     } finally {
       setPicking(false);
     }
-  }, []);
+  }, [inspect]);
+
+  // Soltar uma pasta na janela também cadastra.
+  useEffect(() => {
+    const unlisten = getCurrentWebview().onDragDropEvent((event) => {
+      const { type } = event.payload;
+      if (type === "enter" || type === "over") setDragging(true);
+      else setDragging(false);
+      if (type === "drop" && event.payload.paths.length > 0) inspect(event.payload.paths[0]);
+    });
+    return () => {
+      unlisten.then((off) => off());
+    };
+  }, [inspect]);
 
   // Aberta por "Adicionar repositório": vai direto para o seletor de pasta.
   // A ref evita abrir o seletor duas vezes (o StrictMode repete efeitos em dev).
@@ -52,72 +98,125 @@ export default function ManagerApp() {
   useEffect(() => {
     if (autoPicked.current || params.get("tab") !== "add") return;
     autoPicked.current = true;
-    addRepo();
+    pick();
     // Só na abertura da janela.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  let body;
+  if (tab === "settings") {
+    body = <SettingsPanel />;
+  } else if (adding) {
+    body = (
+      <AddRepo
+        key={adding.path}
+        info={adding}
+        groups={groups}
+        picking={picking}
+        dragging={dragging}
+        onPickAgain={pick}
+        onCancel={() => setAdding(null)}
+        onAdded={(repo) => {
+          setAdding(null);
+          setSelectedId(repo.id);
+        }}
+      />
+    );
+  } else {
+    body = (
+      <div className="repos">
+        <RepoList
+          repos={repos}
+          groups={groups}
+          statuses={statuses}
+          selectedId={selected?.id ?? null}
+          picking={picking}
+          onSelect={(repo) => setSelectedId(repo.id)}
+          onAdd={pick}
+          onError={setError}
+        />
+        <main className="repos__main">
+          {selected ? (
+            <RepoDetail
+              key={selected.id}
+              repo={selected}
+              status={statuses.get(selected.id) ?? null}
+              groups={groups}
+              onSaved={(repo) => setSelectedId(repo.id)}
+              onRemoved={() => setSelectedId(null)}
+            />
+          ) : (
+            <div className="repos__empty">
+              <h1>Nenhum repositório ainda</h1>
+              <p className="hint">Escolha uma pasta ou arraste uma para esta janela.</p>
+              <button type="button" className="btn btn--primary" onClick={pick} disabled={picking}>
+                Adicionar repositório
+              </button>
+            </div>
+          )}
+        </main>
+      </div>
+    );
+  }
+
   return (
-    <div className="mgr">
-      <header className="mgr__header">
-        <span className="mgr__logo" aria-hidden="true" />
-        <h1>dev-bar</h1>
-        <nav className="mgr__tabs" role="tablist">
-          <button role="tab" aria-selected={tab === "repos"} onClick={() => setTab("repos")}>
-            Repositórios <span className="mgr__count">{repos.length}</span>
+    <div className={`mgr ${dragging && !adding ? "mgr--drop" : ""}`}>
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand__logo" aria-hidden="true" />
+          <span className="brand__name">dev-bar</span>
+        </div>
+        <nav className="tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "repos"}
+            onClick={() => setTab("repos")}
+          >
+            Repositórios <span className="tabs__count">{repos.length}</span>
           </button>
-          <button role="tab" aria-selected={tab === "settings"} onClick={() => setTab("settings")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "settings"}
+            onClick={() => setTab("settings")}
+          >
             Configurações
           </button>
         </nav>
+        <span className="spacer" />
+        {tab === "repos" ? (
+          <>
+            {repos.length > 0 && <span className="hint">Último fetch {timeAgo(fetchedAt)}</span>}
+            <button
+              type="button"
+              className="btn"
+              disabled={!!sync || repos.length === 0}
+              title="Fetch em todos e pull só nos repos limpos na branch padrão"
+              onClick={() => api.syncAll().catch((e) => setError(errorText(e)))}
+            >
+              <RefreshCw size={15} className={sync ? "spin" : undefined} aria-hidden="true" />
+              {sync ? `Sincronizando ${sync.done}/${sync.total}` : "Sincronizar todos"}
+            </button>
+          </>
+        ) : (
+          <span className="hint saved">
+            <Check size={14} strokeWidth={2.6} aria-hidden="true" />
+            Salvo automaticamente
+          </span>
+        )}
       </header>
 
-      {tab === "repos" ? (
-        <main className="mgr__body">
-          <aside className="mgr__side">
-            <button className="mgr__add" onClick={addRepo} disabled={picking}>
-              + Adicionar repositório
-            </button>
-            <RepoList
-              repos={repos}
-              groups={groups}
-              selectedId={target?.kind === "edit" ? target.repo.id : null}
-              onSelect={(repo) => setTarget({ kind: "edit", repo })}
-              onError={setError}
-            />
-          </aside>
-          <section className="mgr__main">
-            {error && (
-              <p className="mgr__error" role="alert">
-                {error}
-              </p>
-            )}
-            {target ? (
-              <RepoForm
-                key={target.kind === "edit" ? `edit-${target.repo.id}` : `new-${target.info.path}`}
-                target={target}
-                groups={groups}
-                onDone={(repo) => setTarget(repo ? { kind: "edit", repo } : null)}
-              />
-            ) : (
-              <div className="mgr__empty">
-                <p>
-                  {repos.length === 0
-                    ? "Nenhum repositório cadastrado ainda."
-                    : "Escolha um repositório na lista para editar."}
-                </p>
-                <button className="btn btn--primary" onClick={addRepo} disabled={picking}>
-                  Adicionar repositório
-                </button>
-              </div>
-            )}
-          </section>
-        </main>
-      ) : (
-        <main className="mgr__body mgr__body--single">
-          <SettingsPanel />
-        </main>
+      {error && (
+        <p className="banner banner--error banner--top" role="alert">
+          {error}
+          <button type="button" className="banner__close" onClick={() => setError(null)}>
+            Fechar
+          </button>
+        </p>
       )}
+
+      <div className="mgr__body">{body}</div>
     </div>
   );
 }

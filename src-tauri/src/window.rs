@@ -239,7 +239,7 @@ pub fn set_mode(app: &AppHandle, mode: Mode, restore_focus: bool) {
 }
 
 /// Chave em `settings` que lembra se a pílula está desligada.
-const PILL_HIDDEN_KEY: &str = "pill.hidden";
+pub const PILL_HIDDEN_KEY: &str = "pill.hidden";
 
 fn setting_is_true(app: &AppHandle, key: &str) -> bool {
     app.state::<Db>()
@@ -252,22 +252,29 @@ fn setting_is_true(app: &AppHandle, key: &str) -> bool {
 /// Liga ou desliga a pílula (atalho `Ctrl+Alt+H` e menu da bandeja). Desligada,
 /// ela não aparece com o cursor; o atalho do trocador continua funcionando.
 pub fn toggle_pill(app: &AppHandle) {
-    let hidden = {
-        let state = app.state::<IslandState>();
-        let mut inner = state.0.lock().unwrap();
-        inner.pill_hidden = !inner.pill_hidden;
-        if inner.pill_hidden && inner.mode == Mode::Pill && inner.visible {
-            platform::hide(inner.hwnd);
-            inner.visible = false;
-        }
-        inner.pill_hidden
-    };
+    let hidden = !app.state::<IslandState>().0.lock().unwrap().pill_hidden;
     let value = if hidden { "true" } else { "false" };
     if let Err(e) = app
         .state::<Db>()
         .with(|c| store::set_setting(c, PILL_HIDDEN_KEY, value))
     {
         log::error!("falha ao gravar {PILL_HIDDEN_KEY}: {e}");
+    }
+    apply_pill_hidden(app, hidden);
+    let _ = app.emit(crate::db::commands::SETTINGS_CHANGED, PILL_HIDDEN_KEY);
+}
+
+/// Aplica o estado da pílula já gravado em `settings` (atalho, bandeja ou
+/// tela de configurações).
+pub fn apply_pill_hidden(app: &AppHandle, hidden: bool) {
+    {
+        let state = app.state::<IslandState>();
+        let mut inner = state.0.lock().unwrap();
+        inner.pill_hidden = hidden;
+        if hidden && inner.mode == Mode::Pill && inner.visible {
+            platform::hide(inner.hwnd);
+            inner.visible = false;
+        }
     }
     let _ = app.emit(PILL_HIDDEN_EVENT, hidden);
 }

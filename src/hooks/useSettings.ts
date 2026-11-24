@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   "fetch.max_parallel": "4",
   "terminal.default": "windows-terminal",
   "island.position": "top",
+  "pill.hidden": "false",
 };
 
 /** Configurações (`settings`), atualizadas a cada `settings-changed`. */

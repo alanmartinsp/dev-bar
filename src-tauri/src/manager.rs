@@ -24,8 +24,8 @@ pub fn open(app: &AppHandle, tab: &str) -> tauri::Result<()> {
     }
     let url = format!("index.html?view=manager&tab={tab}");
     WebviewWindowBuilder::new(app, MANAGER, WebviewUrl::App(url.into()))
-        .title("dev-bar · Repositórios")
-        .inner_size(1120.0, 760.0)
+        .title("dev-bar")
+        .inner_size(1200.0, 780.0)
         .min_inner_size(820.0, 560.0)
         .center()
         .focused(true)
