@@ -6,8 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  GripHorizontal,
-  GripVertical,
   Pencil,
   RefreshCw,
   Settings,
@@ -33,8 +31,7 @@ const OPEN_ICON: Record<Anchor, LucideIcon> = {
  * borda. O Windows move a janela; ao soltar, o núcleo a encaixa na borda mais
  * próxima. É o único ponto da pílula que arrasta: o resto continua clicável.
  */
-function DragHandle({ vertical }: { vertical: boolean }) {
-  const Icon = vertical ? GripHorizontal : GripVertical;
+function DragHandle() {
   return (
     <span
       className="hp__grip"
@@ -48,7 +45,7 @@ function DragHandle({ vertical }: { vertical: boolean }) {
       }}
       onClick={(e) => e.stopPropagation()}
     >
-      <Icon size={14} aria-hidden="true" />
+      <span className="hp__grip-bar" aria-hidden="true" />
     </span>
   );
 }
@@ -147,7 +144,7 @@ export function HealthPill({
       onClick={() => onOpen(null)}
     >
       {vertical && openButton}
-      <DragHandle vertical={vertical} />
+      <DragHandle />
       {ITEMS.filter((i) => i.category === "ok" || health[i.category] > 0).map(
         ({ category, icon: Icon, tone }) => (
           <button
