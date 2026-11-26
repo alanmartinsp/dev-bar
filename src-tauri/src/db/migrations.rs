@@ -74,6 +74,12 @@ const MIGRATIONS: &[&str] = &[
     r#"
     INSERT OR IGNORE INTO settings (key, value) VALUES ('editor.default', 'vscode');
     "#,
+    // 4: ponto da borda da ilha e atraso para mostrar a pílula.
+    r#"
+    INSERT OR IGNORE INTO settings (key, value) VALUES
+        ('island.offset',      '0.5'),
+        ('island.hover_delay', '300');
+    "#,
 ];
 
 #[cfg(test)]

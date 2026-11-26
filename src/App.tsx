@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { api, onEvent, SHORTCUT_ERROR, SYNC_DONE, type SyncSummary } from "./api";
 import { useSettings } from "./hooks/useSettings";
 import { displayShortcut } from "./shortcutText";
-import { HealthPill, type Anchor } from "./components/HealthPill";
+import { HealthPill } from "./components/HealthPill";
+import { parseAnchor } from "./anchor";
 import { Switcher } from "./components/Switcher";
 import { Switching } from "./components/Switching";
 import { Notification } from "./components/Notification";
@@ -33,7 +34,7 @@ function App() {
   const sync = useSyncProgress();
   const { settings } = useSettings();
   const switcherKey = displayShortcut(settings["shortcut.open_switcher"]);
-  const anchor: Anchor = settings["island.position"] === "right" ? "right" : "top";
+  const anchor = parseAnchor(settings["island.position"]);
   useIslandSize(islandRef);
 
   useEffect(() => {

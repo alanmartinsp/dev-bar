@@ -21,7 +21,8 @@ Os dados ficam em `%APPDATA%\dev-bar\dev-bar.db`. Desinstalar não apaga esse ar
 
 | Ação | Como |
 | --- | --- |
-| Ver a saúde dos repos | Encoste o mouse no topo da tela (centro) ou na borda direita (meio), conforme a posição escolhida em Configurações |
+| Ver a saúde dos repos | Pare o mouse na borda da tela onde a pílula está (topo, direita, base ou esquerda, em qualquer ponto). O atraso para aparecer é configurável |
+| Mudar a ilha de lugar | Arraste a pílula: ao soltar, ela vai para a borda mais próxima. Ou escolha a borda e o ponto em Configurações → Ilha |
 | Trocar de projeto | `Ctrl+Alt+J`, digite parte do nome ou use `1–4` para os recentes |
 | Abrir o trocador pelo mouse | Clique na pílula; clicar num número abre já filtrado (ex.: só os atrasados, com "Pull nos N") |
 | Ações rápidas no trocador | Botões em cada linha: pull (`Ctrl+U`), editor (`Enter`), terminal (`Ctrl+T`), Explorador de Arquivos (`Ctrl+E`), página do repo (`Ctrl+O`) e fixar (`Ctrl+P`) |
@@ -70,7 +71,7 @@ npm run tauri build
   - `App.tsx` e `components/` — a ilha (pílula, expandida, trocador, trocando, notificação)
   - `manager/` — janela de cadastro e configurações
 - `src-tauri/src/` — núcleo em Rust:
-  - `window` — janela da ilha, modos e visibilidade (hover, tela cheia)
+  - `window` — janela da ilha, modos, posição nas bordas, arraste e visibilidade (hover, tela cheia)
   - `shortcuts` — atalhos globais configuráveis
   - `switcher` — troca de contexto (editor, terminal e Explorador)
   - `apps` — detecção e escolha do editor e do shell do terminal

@@ -53,6 +53,7 @@ pub fn run() {
             window::set_island_size,
             window::close_switcher,
             window::set_island_mode,
+            window::start_island_drag,
             shortcuts::set_shortcut,
             window::island_status,
             switcher::open_editor,

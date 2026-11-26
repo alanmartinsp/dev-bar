@@ -1213,7 +1213,8 @@ code {
 
 .positions {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .position {
@@ -1221,8 +1222,8 @@ code {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  width: 120px;
-  padding: 10px;
+  width: 112px;
+  padding: 8px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--field);
@@ -1259,18 +1260,32 @@ code {
   background: var(--accent);
 }
 
-.position__screen--top span {
-  top: 5px;
-  left: 30px;
+.position__screen--top span,
+.position__screen--bottom span {
   width: 34px;
   height: 5px;
 }
 
-.position__screen--right span {
-  top: 14px;
-  right: 5px;
+.position__screen--top span {
+  top: 5px;
+}
+
+.position__screen--bottom span {
+  bottom: 5px;
+}
+
+.position__screen--right span,
+.position__screen--left span {
   width: 5px;
   height: 24px;
+}
+
+.position__screen--right span {
+  right: 5px;
+}
+
+.position__screen--left span {
+  left: 5px;
 }
 
 .keys {

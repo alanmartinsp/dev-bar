@@ -1,7 +1,11 @@
 //! Janela e atalho: janela da ilha sempre no topo e atalhos globais.
 //!
-//! A pílula fica escondida e só aparece quando o cursor passa sobre a área
-//! dela no topo da tela. Escondida, a janela não bloqueia nenhum clique.
+//! A pílula fica escondida e só aparece quando o cursor para sobre a área
+//! dela na borda da tela. Escondida, a janela não bloqueia nenhum clique.
+//!
+//! A ilha fica em qualquer ponto de uma das quatro bordas do monitor
+//! principal (`island.position` e `island.offset`). A pílula pode ser
+//! arrastada: ao soltar, ela vai para a borda mais próxima.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -17,8 +21,8 @@ pub const MAIN: &str = "main";
 /// Evento emitido sempre que o modo da ilha muda.
 pub const MODE_EVENT: &str = "island-mode";
 
-/// Distância, em pixels lógicos, entre o topo da área de trabalho e a ilha.
-const TOP_MARGIN: f64 = 8.0;
+/// Distância, em pixels lógicos, entre a borda da área de trabalho e a ilha.
+const EDGE_MARGIN: f64 = 8.0;
 
 /// Tamanho da ilha em pixels lógicos (independente da escala de DPI).
 #[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
@@ -59,8 +63,17 @@ impl Mode {
 /// Intervalo de leitura da posição do cursor para mostrar a pílula.
 const HOVER_POLL: Duration = Duration::from_millis(100);
 
+/// Intervalo de leitura do botão do mouse enquanto a pílula é arrastada.
+const DRAG_POLL: Duration = Duration::from_millis(30);
+
 /// Tempo com o cursor fora da área antes de esconder a pílula.
 const HIDE_DELAY: Duration = Duration::from_millis(400);
+
+/// Tempo padrão com o cursor parado na área antes de mostrar a pílula.
+const DEFAULT_SHOW_DELAY: Duration = Duration::from_millis(300);
+
+/// Maior atraso aceito em `island.hover_delay`, em milissegundos.
+pub const MAX_HOVER_DELAY_MS: u64 = 2000;
 
 /// Retângulo em pixels físicos da tela.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,8 +102,12 @@ struct Inner {
     visible: bool,
     /// Área que mostra a pílula quando o cursor passa sobre ela.
     hover_zone: Option<Rect>,
-    /// Topo ou borda direita (configuração `island.position`).
-    anchor: Anchor,
+    /// Borda e ponto da borda (`island.position` e `island.offset`).
+    placement: Placement,
+    /// Tempo com o cursor na área antes de mostrar (`island.hover_delay`).
+    show_delay: Duration,
+    /// A pílula está sendo arrastada (o Windows move a janela).
+    dragging: bool,
     mode: Mode,
     /// Última janela de outro app em primeiro plano (HWND como inteiro), para
     /// devolver o foco quando a ilha fecha com `Esc`.
@@ -123,7 +140,8 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
 
     app.manage(IslandState(Mutex::new(Inner {
         hwnd: platform::hwnd_value(&win)?,
-        anchor: anchor_setting(app),
+        placement: placement_setting(app),
+        show_delay: show_delay_setting(app),
         pill_hidden: setting_is_true(app, PILL_HIDDEN_KEY),
         ..Inner::default()
     })));
@@ -162,15 +180,28 @@ pub fn main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 fn spawn_hover_watch(app: AppHandle) {
     std::thread::spawn(move || {
         let mut outside_since: Option<Instant> = None;
+        let mut inside_since: Option<Instant> = None;
+        let mut poll = HOVER_POLL;
         loop {
-            std::thread::sleep(HOVER_POLL);
+            std::thread::sleep(poll);
             let state = app.state::<IslandState>();
             let mut inner = state.0.lock().unwrap();
+            if inner.dragging {
+                poll = DRAG_POLL;
+                if !platform::primary_button_down() {
+                    inner.dragging = false;
+                    drop(inner);
+                    finish_drag(&app);
+                }
+                continue;
+            }
+            poll = HOVER_POLL;
             if let Some(fg) = platform::foreground_window().filter(|h| *h != inner.hwnd) {
                 inner.previous_foreground = Some(fg);
             }
             if inner.mode != Mode::Pill {
                 outside_since = None;
+                inside_since = None;
                 continue;
             }
             let inside = !inner.pill_hidden
@@ -183,11 +214,17 @@ fn spawn_hover_watch(app: AppHandle) {
             let fullscreen = (inside || inner.visible) && platform::fullscreen_active();
             if inside && !fullscreen {
                 outside_since = None;
-                if !inner.visible {
+                // Só aparece com o cursor parado na área: passar por ela a
+                // caminho de outra coisa (abas do navegador) não abre a pílula.
+                let since = *inside_since.get_or_insert_with(Instant::now);
+                if !inner.visible && since.elapsed() >= inner.show_delay {
                     platform::show_no_activate(inner.hwnd);
                     inner.visible = true;
                 }
-            } else if inner.visible && fullscreen {
+                continue;
+            }
+            inside_since = None;
+            if inner.visible && fullscreen {
                 platform::hide(inner.hwnd);
                 inner.visible = false;
                 outside_since = None;
@@ -336,14 +373,14 @@ pub fn set_island_size(app: AppHandle, size: IslandSize) -> Result<(), String> {
     place(&win, size).map_err(|e| e.to_string())
 }
 
-/// Onde a ilha fica na tela (configuração `island.position`).
+/// Borda da tela onde a ilha fica (configuração `island.position`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Anchor {
-    /// Centralizada no topo.
     #[default]
     Top,
-    /// No meio da borda direita.
     Right,
+    Bottom,
+    Left,
 }
 
 impl Anchor {
@@ -351,23 +388,97 @@ impl Anchor {
         match value {
             "top" => Some(Anchor::Top),
             "right" => Some(Anchor::Right),
+            "bottom" => Some(Anchor::Bottom),
+            "left" => Some(Anchor::Left),
             _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Anchor::Top => "top",
+            Anchor::Right => "right",
+            Anchor::Bottom => "bottom",
+            Anchor::Left => "left",
         }
     }
 }
 
-/// Chave em `settings` com a posição da ilha (`top` ou `right`).
+/// Borda e ponto da borda onde fica o centro da ilha.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Placement {
+    pub anchor: Anchor,
+    /// Fração da borda (0 = início, 0,5 = meio, 1 = fim), da esquerda para a
+    /// direita no topo e na base, de cima para baixo nas laterais.
+    pub offset: f64,
+}
+
+impl Default for Placement {
+    fn default() -> Self {
+        Placement {
+            anchor: Anchor::Top,
+            offset: 0.5,
+        }
+    }
+}
+
+/// Chave em `settings` com a borda da ilha (`top`, `right`, `bottom`, `left`).
 pub const POSITION_KEY: &str = "island.position";
 
-fn anchor_setting(app: &AppHandle) -> Anchor {
+/// Chave em `settings` com o ponto da borda (`0` a `1`).
+pub const OFFSET_KEY: &str = "island.offset";
+
+/// Chave em `settings` com o atraso para mostrar a pílula, em milissegundos.
+pub const HOVER_DELAY_KEY: &str = "island.hover_delay";
+
+/// Lê o ponto da borda; recusa o que não for um número de 0 a 1.
+pub fn parse_offset(value: &str) -> Option<f64> {
+    value
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|v| (0.0..=1.0).contains(v))
+}
+
+/// Lê o atraso do hover; recusa o que passar de `MAX_HOVER_DELAY_MS`.
+pub fn parse_hover_delay(value: &str) -> Option<Duration> {
+    value
+        .trim()
+        .parse::<u64>()
+        .ok()
+        .filter(|ms| *ms <= MAX_HOVER_DELAY_MS)
+        .map(Duration::from_millis)
+}
+
+fn setting(app: &AppHandle, key: &str) -> Option<String> {
     app.try_state::<Db>()
-        .and_then(|db| {
-            db.with(|c| store::get_setting(c, POSITION_KEY))
-                .ok()
-                .flatten()
-        })
-        .and_then(|v| Anchor::parse(&v))
-        .unwrap_or_default()
+        .and_then(|db| db.with(|c| store::get_setting(c, key)).ok().flatten())
+}
+
+fn placement_setting(app: &AppHandle) -> Placement {
+    let default = Placement::default();
+    Placement {
+        anchor: setting(app, POSITION_KEY)
+            .and_then(|v| Anchor::parse(&v))
+            .unwrap_or(default.anchor),
+        offset: setting(app, OFFSET_KEY)
+            .and_then(|v| parse_offset(&v))
+            .unwrap_or(default.offset),
+    }
+}
+
+fn show_delay_setting(app: &AppHandle) -> Duration {
+    setting(app, HOVER_DELAY_KEY)
+        .and_then(|v| parse_hover_delay(&v))
+        .unwrap_or(DEFAULT_SHOW_DELAY)
+}
+
+/// Aplica o `island.hover_delay` já gravado.
+pub fn apply_hover_delay(app: &AppHandle) {
+    let delay = show_delay_setting(app);
+    if let Some(state) = app.try_state::<IslandState>() {
+        state.0.lock().unwrap().show_delay = delay;
+    }
 }
 
 /// Área de trabalho do monitor em pixels físicos.
@@ -379,13 +490,11 @@ struct Area {
     height: i32,
 }
 
-/// Redimensiona a ilha e a posiciona conforme a âncora (topo ou direita).
-/// No modo pílula, atualiza também a área de hover que a faz aparecer.
-pub fn place(win: &WebviewWindow, size: IslandSize) -> tauri::Result<()> {
+/// Área de trabalho e escala do monitor principal (a ilha vive nele).
+fn work_area(win: &WebviewWindow) -> tauri::Result<Option<(Area, f64)>> {
     let Some(monitor) = win.primary_monitor()?.or(win.current_monitor()?) else {
-        return Ok(());
+        return Ok(None);
     };
-    let scale = monitor.scale_factor();
     let work = monitor.work_area();
     let area = Area {
         x: work.position.x,
@@ -393,34 +502,130 @@ pub fn place(win: &WebviewWindow, size: IslandSize) -> tauri::Result<()> {
         width: work.size.width as i32,
         height: work.size.height as i32,
     };
+    Ok(Some((area, monitor.scale_factor())))
+}
+
+/// Redimensiona a ilha e a posiciona conforme a borda e o ponto da borda.
+/// No modo pílula, atualiza também a área de hover que a faz aparecer.
+pub fn place(win: &WebviewWindow, size: IslandSize) -> tauri::Result<()> {
+    let Some((area, scale)) = work_area(win)? else {
+        return Ok(());
+    };
     let app = win.app_handle();
     let state = app.try_state::<IslandState>();
-    let (anchor, mode) = state
+    let (placement, mode, dragging) = state
         .as_ref()
         .map(|s| {
             let inner = s.0.lock().unwrap();
-            (inner.anchor, inner.mode)
+            (inner.placement, inner.mode, inner.dragging)
         })
         .unwrap_or_default();
 
-    let (x, y, width, height) = layout(anchor, area, size, scale);
+    let (x, y, width, height) = layout(placement, area, size, scale);
     win.set_size(PhysicalSize::new(width, height))?;
-    win.set_position(PhysicalPosition::new(x, y))?;
+    // Durante o arraste quem posiciona é o Windows; só o tamanho acompanha.
+    if !dragging {
+        win.set_position(PhysicalPosition::new(x, y))?;
+    }
 
     if mode == Mode::Pill {
         if let Some(state) = state {
             state.0.lock().unwrap().hover_zone =
-                Some(hover_zone(anchor, area, x, y, width, height));
+                Some(hover_zone(placement.anchor, area, x, y, width, height));
         }
     }
     Ok(())
 }
 
-/// Reaplica a posição depois de mudar `island.position`, mantendo o tamanho atual.
+/// Começa a arrastar a pílula (botão do mouse pressionado sobre ela).
+///
+/// O Windows move a janela; o acompanhamento do cursor percebe quando o botão
+/// é solto e leva a ilha para a borda mais próxima.
+#[tauri::command]
+pub fn start_island_drag(app: AppHandle) -> Result<(), String> {
+    let win = main_window(&app).map_err(|e| e.to_string())?;
+    {
+        let state = app.state::<IslandState>();
+        let mut inner = state.0.lock().unwrap();
+        if inner.mode != Mode::Pill || inner.dragging {
+            return Ok(());
+        }
+        inner.dragging = true;
+    }
+    win.start_dragging().map_err(|e| {
+        app.state::<IslandState>().0.lock().unwrap().dragging = false;
+        e.to_string()
+    })
+}
+
+/// Fim do arraste: grava a borda mais próxima e encaixa a ilha nela.
+fn finish_drag(app: &AppHandle) {
+    let Ok(win) = main_window(app) else { return };
+    let hwnd = app.state::<IslandState>().0.lock().unwrap().hwnd;
+    let (Some(rect), Ok(Some((area, _)))) = (platform::window_rect(hwnd), work_area(&win)) else {
+        reposition(app);
+        return;
+    };
+    let placement = snap(area, rect);
+    let saved = app.state::<Db>().with(|c| {
+        store::set_setting(c, POSITION_KEY, placement.anchor.as_str())?;
+        store::set_setting(c, OFFSET_KEY, &format!("{:.3}", placement.offset))
+    });
+    if let Err(e) = saved {
+        log::error!("falha ao gravar a posição da ilha: {e}");
+    }
+    reposition(app);
+    for key in [POSITION_KEY, OFFSET_KEY] {
+        let _ = app.emit(crate::db::commands::SETTINGS_CHANGED, key);
+    }
+    // O arraste do Windows ativa a ilha; o foco volta para o app em uso.
+    let previous = app
+        .state::<IslandState>()
+        .0
+        .lock()
+        .unwrap()
+        .previous_foreground;
+    if platform::foreground_window() == Some(hwnd) {
+        if let Some(prev) = previous.filter(|p| *p != hwnd) {
+            platform::restore_foreground(prev);
+        }
+    }
+}
+
+/// Borda mais próxima da janela solta e o ponto dessa borda onde está o
+/// centro dela.
+fn snap(area: Area, rect: Rect) -> Placement {
+    let distances = [
+        (Anchor::Top, rect.top - area.y),
+        (Anchor::Bottom, area.y + area.height - rect.bottom),
+        (Anchor::Left, rect.left - area.x),
+        (Anchor::Right, area.x + area.width - rect.right),
+    ];
+    let anchor = distances
+        .iter()
+        .min_by_key(|(_, d)| *d)
+        .map(|(a, _)| *a)
+        .unwrap_or_default();
+    let fraction = |center: i32, start: i32, len: i32| {
+        if len <= 0 {
+            0.5
+        } else {
+            ((center - start) as f64 / len as f64).clamp(0.0, 1.0)
+        }
+    };
+    let offset = match anchor {
+        Anchor::Top | Anchor::Bottom => fraction((rect.left + rect.right) / 2, area.x, area.width),
+        Anchor::Left | Anchor::Right => fraction((rect.top + rect.bottom) / 2, area.y, area.height),
+    };
+    Placement { anchor, offset }
+}
+
+/// Reaplica a posição depois de mudar `island.position` ou `island.offset`,
+/// mantendo o tamanho atual.
 pub fn reposition(app: &AppHandle) {
-    let anchor = anchor_setting(app);
+    let placement = placement_setting(app);
     if let Some(state) = app.try_state::<IslandState>() {
-        state.0.lock().unwrap().anchor = anchor;
+        state.0.lock().unwrap().placement = placement;
     }
     let Ok(win) = main_window(app) else { return };
     let (Ok(size), Ok(scale)) = (win.inner_size(), win.scale_factor()) else {
@@ -436,41 +641,59 @@ pub fn reposition(app: &AppHandle) {
 }
 
 /// Posição e tamanho físicos da ilha na área de trabalho.
-fn layout(anchor: Anchor, area: Area, size: IslandSize, scale: f64) -> (i32, i32, u32, u32) {
+///
+/// O centro da ilha fica no ponto da borda (`offset`), sem sair da tela:
+/// perto de um canto, a ilha (e o trocador, que é maior) encosta no canto.
+fn layout(placement: Placement, area: Area, size: IslandSize, scale: f64) -> (i32, i32, u32, u32) {
     let width = (size.width * scale).round() as u32;
     let height = (size.height * scale).round() as u32;
-    let margin = (TOP_MARGIN * scale).round() as i32;
-    match anchor {
-        Anchor::Top => (
-            area.x + (area.width - width as i32) / 2,
-            area.y + margin,
-            width,
-            height,
+    let margin = (EDGE_MARGIN * scale).round() as i32;
+    let along = |start: i32, len: i32, size: u32| {
+        let size = size as i32;
+        let center = start + (placement.offset * len as f64).round() as i32;
+        let max = (start + len - size - margin).max(start + margin);
+        (center - size / 2).clamp(start + margin, max)
+    };
+    let (x, y) = match placement.anchor {
+        Anchor::Top => (along(area.x, area.width, width), area.y + margin),
+        Anchor::Bottom => (
+            along(area.x, area.width, width),
+            area.y + area.height - height as i32 - margin,
         ),
+        Anchor::Left => (area.x + margin, along(area.y, area.height, height)),
         Anchor::Right => (
             area.x + area.width - width as i32 - margin,
-            area.y + (area.height - height as i32) / 2,
-            width,
-            height,
+            along(area.y, area.height, height),
         ),
-    }
+    };
+    (x, y, width, height)
 }
 
 /// Área que mostra a pílula: a própria pílula mais a faixa entre ela e a
-/// borda da tela. Assim basta encostar o cursor na borda (topo ou direita).
+/// borda da tela. Assim basta encostar o cursor na borda.
 fn hover_zone(anchor: Anchor, area: Area, x: i32, y: i32, width: u32, height: u32) -> Rect {
+    let pill = Rect {
+        left: x,
+        top: y,
+        right: x + width as i32,
+        bottom: y + height as i32,
+    };
     match anchor {
         Anchor::Top => Rect {
-            left: x,
             top: area.y,
-            right: x + width as i32,
-            bottom: y + height as i32,
+            ..pill
+        },
+        Anchor::Bottom => Rect {
+            bottom: area.y + area.height,
+            ..pill
+        },
+        Anchor::Left => Rect {
+            left: area.x,
+            ..pill
         },
         Anchor::Right => Rect {
-            left: x,
-            top: y,
             right: area.x + area.width,
-            bottom: y + height as i32,
+            ..pill
         },
     }
 }
@@ -482,14 +705,16 @@ mod platform {
     use windows::Win32::Graphics::Gdi::{
         GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
     };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
     use windows::Win32::UI::Shell::{
         SHQueryUserNotificationState, QUNS_BUSY, QUNS_PRESENTATION_MODE,
         QUNS_RUNNING_D3D_FULL_SCREEN,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
-        IsIconic, IsWindow, SetForegroundWindow, SetWindowLongPtrW, ShowWindow, ShowWindowAsync,
-        GWL_EXSTYLE, SW_HIDE, SW_RESTORE, SW_SHOWNOACTIVATE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+        GetClassNameW, GetCursorPos, GetForegroundWindow, GetSystemMetrics, GetWindowLongPtrW,
+        GetWindowRect, IsIconic, IsWindow, SetForegroundWindow, SetWindowLongPtrW, ShowWindow,
+        ShowWindowAsync, GWL_EXSTYLE, SM_SWAPBUTTON, SW_HIDE, SW_RESTORE, SW_SHOWNOACTIVATE,
+        WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
     };
 
     fn from_value(value: isize) -> HWND {
@@ -536,6 +761,34 @@ mod platform {
         unsafe { GetCursorPos(&mut point) }
             .ok()
             .map(|_| (point.x, point.y))
+    }
+
+    /// O botão principal do mouse está pressionado? Considera a troca de
+    /// botões para canhotos (o `GetAsyncKeyState` lê os botões físicos).
+    pub fn primary_button_down() -> bool {
+        // SAFETY: consultas sem ponteiros.
+        unsafe {
+            let key = if GetSystemMetrics(SM_SWAPBUTTON) != 0 {
+                VK_RBUTTON
+            } else {
+                VK_LBUTTON
+            };
+            (GetAsyncKeyState(key.0 as i32) as u16 & 0x8000) != 0
+        }
+    }
+
+    /// Retângulo da janela em pixels físicos da tela.
+    pub fn window_rect(value: isize) -> Option<super::Rect> {
+        let mut rect = RECT::default();
+        // SAFETY: `value` é o HWND da ilha; `rect` é um ponteiro válido.
+        unsafe { GetWindowRect(from_value(value), &mut rect) }
+            .ok()
+            .map(|_| super::Rect {
+                left: rect.left,
+                top: rect.top,
+                right: rect.right,
+                bottom: rect.bottom,
+            })
     }
 
     /// Janela em primeiro plano agora, se houver.
@@ -641,6 +894,14 @@ mod platform {
         None
     }
 
+    pub fn primary_button_down() -> bool {
+        false
+    }
+
+    pub fn window_rect(_value: isize) -> Option<super::Rect> {
+        None
+    }
+
     pub fn foreground_window() -> Option<isize> {
         None
     }
@@ -667,10 +928,34 @@ mod tests {
         height: 1040,
     };
 
+    const TOP: Placement = Placement {
+        anchor: Anchor::Top,
+        offset: 0.5,
+    };
+
+    const RIGHT: Placement = Placement {
+        anchor: Anchor::Right,
+        offset: 0.5,
+    };
+
+    const VERTICAL_PILL: IslandSize = IslandSize {
+        width: 52.0,
+        height: 220.0,
+    };
+
+    fn rect(x: i32, y: i32, w: i32, h: i32) -> Rect {
+        Rect {
+            left: x,
+            top: y,
+            right: x + w,
+            bottom: y + h,
+        }
+    }
+
     #[test]
     fn area_de_hover_vai_do_topo_da_tela_ate_a_base_da_pilula() {
         // Pílula de 420x44 em 1920 px, 8 px abaixo do topo.
-        let (x, y, w, h) = layout(Anchor::Top, FULL_HD, PILL_SIZE, 1.0);
+        let (x, y, w, h) = layout(TOP, FULL_HD, PILL_SIZE, 1.0);
         let zone = hover_zone(Anchor::Top, FULL_HD, x, y, w, h);
         assert!(zone.contains((960, 0)), "encostar no topo da tela mostra");
         assert!(zone.contains((x, 30)));
@@ -682,7 +967,7 @@ mod tests {
 
     #[test]
     fn centraliza_no_topo_com_escala_100() {
-        let (x, y, w, h) = layout(Anchor::Top, FULL_HD, PILL_SIZE, 1.0);
+        let (x, y, w, h) = layout(TOP, FULL_HD, PILL_SIZE, 1.0);
         assert_eq!((w, h), (420, 44));
         assert_eq!(x, (1920 - 420) / 2);
         assert_eq!(y, 8);
@@ -694,7 +979,7 @@ mod tests {
             width: 2560,
             ..FULL_HD
         };
-        let (x, y, w, h) = layout(Anchor::Top, area, PILL_SIZE, 1.5);
+        let (x, y, w, h) = layout(TOP, area, PILL_SIZE, 1.5);
         assert_eq!((w, h), (630, 66));
         assert_eq!(x, (2560 - 630) / 2);
         assert_eq!(y, 12);
@@ -707,18 +992,14 @@ mod tests {
             y: 40,
             ..FULL_HD
         };
-        let (x, y, _, _) = layout(Anchor::Top, area, PILL_SIZE, 1.0);
+        let (x, y, _, _) = layout(TOP, area, PILL_SIZE, 1.0);
         assert_eq!(x, -1920 + (1920 - 420) / 2);
         assert_eq!(y, 48);
     }
 
     #[test]
     fn na_direita_fica_no_meio_da_borda() {
-        let pill = IslandSize {
-            width: 52.0,
-            height: 220.0,
-        };
-        let (x, y, w, h) = layout(Anchor::Right, FULL_HD, pill, 1.0);
+        let (x, y, w, h) = layout(RIGHT, FULL_HD, VERTICAL_PILL, 1.0);
         assert_eq!((w, h), (52, 220));
         assert_eq!(x, 1920 - 52 - 8, "8 px da borda direita");
         assert_eq!(y, (1040 - 220) / 2, "centralizada na vertical");
@@ -726,11 +1007,7 @@ mod tests {
 
     #[test]
     fn na_direita_a_area_de_hover_vai_ate_a_borda() {
-        let pill = IslandSize {
-            width: 52.0,
-            height: 220.0,
-        };
-        let (x, y, w, h) = layout(Anchor::Right, FULL_HD, pill, 1.0);
+        let (x, y, w, h) = layout(RIGHT, FULL_HD, VERTICAL_PILL, 1.0);
         let zone = hover_zone(Anchor::Right, FULL_HD, x, y, w, h);
         assert!(
             zone.contains((1919, 520)),
@@ -744,9 +1021,93 @@ mod tests {
 
     #[test]
     fn posicao_le_os_valores_da_configuracao() {
-        assert_eq!(Anchor::parse("top"), Some(Anchor::Top));
-        assert_eq!(Anchor::parse("right"), Some(Anchor::Right));
-        assert_eq!(Anchor::parse("left"), None);
+        for anchor in [Anchor::Top, Anchor::Right, Anchor::Bottom, Anchor::Left] {
+            assert_eq!(Anchor::parse(anchor.as_str()), Some(anchor));
+        }
+        assert_eq!(Anchor::parse("center"), None);
+        assert_eq!(parse_offset("0.25"), Some(0.25));
+        assert_eq!(parse_offset("1.5"), None);
+        assert_eq!(parse_offset("meio"), None);
+        assert_eq!(parse_hover_delay("300"), Some(Duration::from_millis(300)));
+        assert_eq!(parse_hover_delay("5000"), None);
+    }
+
+    #[test]
+    fn no_topo_segue_o_ponto_da_borda() {
+        let at = Placement {
+            anchor: Anchor::Top,
+            offset: 0.8,
+        };
+        let (x, y, _, _) = layout(at, FULL_HD, PILL_SIZE, 1.0);
+        assert_eq!(x, 1536 - 210, "centro em 80% da largura");
+        assert_eq!(y, 8);
+    }
+
+    #[test]
+    fn perto_do_canto_nao_sai_da_tela() {
+        let at = Placement {
+            anchor: Anchor::Top,
+            offset: 1.0,
+        };
+        let (x, _, w, _) = layout(at, FULL_HD, PILL_SIZE, 1.0);
+        assert_eq!(x + w as i32, 1920 - 8, "encosta no canto com a margem");
+        let at = Placement {
+            anchor: Anchor::Left,
+            offset: 0.0,
+        };
+        let (x, y, _, _) = layout(at, FULL_HD, VERTICAL_PILL, 1.0);
+        assert_eq!((x, y), (8, 8));
+    }
+
+    #[test]
+    fn na_base_fica_acima_da_barra_de_tarefas() {
+        let at = Placement {
+            anchor: Anchor::Bottom,
+            offset: 0.5,
+        };
+        let (x, y, w, h) = layout(at, FULL_HD, PILL_SIZE, 1.0);
+        assert_eq!(y, 1040 - 44 - 8);
+        let zone = hover_zone(Anchor::Bottom, FULL_HD, x, y, w, h);
+        assert!(
+            zone.contains((960, 1039)),
+            "encostar na base da área mostra"
+        );
+        assert!(!zone.contains((960, y - 1)), "acima da pílula");
+    }
+
+    #[test]
+    fn na_esquerda_a_area_de_hover_vai_ate_a_borda() {
+        let at = Placement {
+            anchor: Anchor::Left,
+            offset: 0.5,
+        };
+        let (x, y, w, h) = layout(at, FULL_HD, VERTICAL_PILL, 1.0);
+        let zone = hover_zone(Anchor::Left, FULL_HD, x, y, w, h);
+        assert!(zone.contains((0, 520)));
+        assert!(!zone.contains((x + 52, 520)), "à direita da pílula");
+    }
+
+    #[test]
+    fn soltar_perto_da_borda_direita_encaixa_nela() {
+        // Pílula horizontal solta a 30 px da direita, na altura de 25%.
+        let p = snap(FULL_HD, rect(1920 - 420 - 30, 240, 420, 44));
+        assert_eq!(p.anchor, Anchor::Right);
+        assert!((p.offset - 262.0 / 1040.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn soltar_perto_do_topo_guarda_o_ponto_horizontal() {
+        let p = snap(FULL_HD, rect(100, 20, 420, 44));
+        assert_eq!(p.anchor, Anchor::Top);
+        assert!((p.offset - 310.0 / 1920.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn soltar_fora_da_tela_fica_no_limite() {
+        let p = snap(FULL_HD, rect(-300, 500, 52, 220));
+        assert_eq!(p.anchor, Anchor::Left);
+        let p = snap(FULL_HD, rect(-500, -80, 420, 44));
+        assert_eq!(p.offset, 0.0);
     }
 
     /// Manual: `cargo test -- --ignored tela_cheia_agora --nocapture`.

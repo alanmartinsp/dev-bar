@@ -1,4 +1,4 @@
-/* Pílula de saúde: horizontal no topo, vertical (.hp--v) na borda direita */
+/* Pílula de saúde: horizontal no topo e na base, vertical (.hp--v) nas laterais */
 .hp {
   position: relative;
   box-sizing: border-box;

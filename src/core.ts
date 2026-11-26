@@ -17,6 +17,9 @@ export const islandStatus = () => invoke<IslandStatus>("island_status");
 export const setIslandMode = (mode: Mode, restoreFocus = false) =>
   invoke<void>("set_island_mode", { mode, restoreFocus });
 
+/** Começa a arrastar a pílula; ao soltar, o núcleo a encaixa na borda mais próxima. */
+export const startIslandDrag = () => invoke<void>("start_island_drag");
+
 /** Fecha a ilha (`Esc`) e devolve o foco à janela que estava ativa antes. */
 export const closeSwitcher = () => invoke<void>("close_switcher");
 

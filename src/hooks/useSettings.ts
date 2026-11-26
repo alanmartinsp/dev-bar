@@ -11,6 +11,8 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   "editor.default": "vscode",
   "editor.custom_path": "",
   "island.position": "top",
+  "island.offset": "0.5",
+  "island.hover_delay": "300",
   "pill.hidden": "false",
 };
 

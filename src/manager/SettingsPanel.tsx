@@ -87,11 +87,17 @@ export function SettingsPanel() {
       <main className="settings__main" ref={scrollRef}>
         <Section id="ilha" title="Ilha">
           <Row
+            top
             title="Posição"
-            hint="Onde a pílula aparece ao encostar o mouse. O trocador abre na mesma borda."
+            hint="Borda onde a pílula aparece ao encostar o mouse; o trocador abre no mesmo lugar. Você também pode arrastar a pílula para qualquer borda."
           >
-            <PositionPicker current={settings["island.position"]} />
+            <PositionPicker
+              current={settings["island.position"]}
+              offset={Number(settings["island.offset"] ?? "0.5")}
+            />
           </Row>
+          <OffsetRow current={settings["island.offset"]} />
+          <HoverDelayRow current={settings["island.hover_delay"]} />
           <Row title="Pílula ativa" hint="Desligada, a ilha só abre pelo atalho do trocador.">
             <SettingSwitch
               label="Pílula ativa"
@@ -208,11 +214,22 @@ function SettingSwitch({
 const POSITIONS = [
   { value: "top", label: "Topo" },
   { value: "right", label: "Direita" },
+  { value: "bottom", label: "Base" },
+  { value: "left", label: "Esquerda" },
 ];
 
-function PositionPicker({ current }: { current: string }) {
+/** Marcador da miniatura no ponto da borda (`offset` de 0 a 1). */
+function markerStyle(edge: string, offset: number) {
+  const pct = `${Math.round(offset * 100)}%`;
+  return edge === "top" || edge === "bottom"
+    ? { left: `clamp(5px, calc(${pct} - 17px), calc(100% - 39px))` }
+    : { top: `clamp(5px, calc(${pct} - 12px), calc(100% - 29px))` };
+}
+
+function PositionPicker({ current, offset }: { current: string; offset: number }) {
+  const safeOffset = Number.isFinite(offset) ? offset : 0.5;
   return (
-    <div className="positions" role="radiogroup" aria-label="Posição da ilha">
+    <div className="positions" role="radiogroup" aria-label="Borda da ilha">
       {POSITIONS.map((p) => (
         <button
           key={p.value}
@@ -223,7 +240,7 @@ function PositionPicker({ current }: { current: string }) {
           onClick={() => api.setSetting("island.position", p.value).catch(console.error)}
         >
           <span className={`position__screen position__screen--${p.value}`} aria-hidden="true">
-            <span />
+            <span style={markerStyle(p.value, safeOffset)} />
           </span>
           {p.label}
         </button>
@@ -579,5 +596,91 @@ function AppsRows({ settings }: { settings: Record<string, string> }) {
         </select>
       </Row>
     </>
+  );
+}
+
+/** Ponto da borda onde fica o centro da ilha (0% = início, 100% = fim). */
+function OffsetRow({ current }: { current: string }) {
+  const [value, setValue] = useState(Math.round(Number(current ?? "0.5") * 100));
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => setValue(Math.round(Number(current ?? "0.5") * 100)), [current]);
+
+  const save = (pct: number) =>
+    api
+      .setSetting("island.offset", (pct / 100).toFixed(3))
+      .then(() => setError(null))
+      .catch((e) => setError(errorText(e)));
+
+  return (
+    <Row
+      title="Ponto da borda"
+      hint="Da esquerda para a direita no topo e na base; de cima para baixo nas laterais."
+      error={error}
+    >
+      <input
+        type="range"
+        className="range"
+        min={0}
+        max={100}
+        aria-label="Ponto da borda"
+        value={value}
+        onChange={(e) => {
+          setValue(Number(e.target.value));
+          save(Number(e.target.value));
+        }}
+      />
+      <span className="value mono range__value">{value}%</span>
+      <button
+        type="button"
+        className="btn btn--small"
+        disabled={value === 50}
+        onClick={() => {
+          setValue(50);
+          save(50);
+        }}
+      >
+        Centralizar
+      </button>
+    </Row>
+  );
+}
+
+const HOVER_DELAYS = [
+  { label: "Imediato", ms: "0" },
+  { label: "0,3 s", ms: "300" },
+  { label: "0,6 s", ms: "600" },
+  { label: "1 s", ms: "1000" },
+];
+
+/** Quanto tempo o cursor fica parado na borda antes de a pílula aparecer. */
+function HoverDelayRow({ current }: { current: string }) {
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Row
+      title="Atraso para mostrar"
+      hint="Passar pela borda rápido, a caminho de uma aba do navegador, não abre a pílula."
+      error={error}
+    >
+      <div className="presets" role="radiogroup" aria-label="Atraso para mostrar a pílula">
+        {HOVER_DELAYS.map((d) => (
+          <button
+            key={d.ms}
+            type="button"
+            role="radio"
+            aria-checked={(current ?? "300") === d.ms}
+            className="preset"
+            onClick={() =>
+              api
+                .setSetting("island.hover_delay", d.ms)
+                .then(() => setError(null))
+                .catch((e) => setError(errorText(e)))
+            }
+          >
+            {d.label}
+          </button>
+        ))}
+      </div>
+    </Row>
   );
 }

@@ -141,8 +141,11 @@ pub fn set_setting(
     if key.starts_with("fetch.") {
         monitor::reschedule(&app);
     }
-    if key == window::POSITION_KEY {
+    if key == window::POSITION_KEY || key == window::OFFSET_KEY {
         window::reposition(&app);
+    }
+    if key == window::HOVER_DELAY_KEY {
+        window::apply_hover_delay(&app);
     }
     if key == window::PILL_HIDDEN_KEY {
         window::apply_pill_hidden(&app, value == "true");
@@ -168,8 +171,14 @@ fn validate_setting(key: &str, value: &str) -> Result<(), String> {
             crate::apps::validate(k, value)
         }
         k if k == window::POSITION_KEY && window::Anchor::parse(value).is_none() => {
-            Err("a posição da ilha deve ser top ou right".into())
+            Err("a borda da ilha deve ser top, right, bottom ou left".into())
         }
+        k if k == window::OFFSET_KEY && window::parse_offset(value).is_none() => {
+            Err("o ponto da borda deve ser um número de 0 a 1".into())
+        }
+        k if k == window::HOVER_DELAY_KEY && window::parse_hover_delay(value).is_none() => Err(
+            format!("o atraso deve ser de 0 a {} ms", window::MAX_HOVER_DELAY_MS),
+        ),
         k if k == window::PILL_HIDDEN_KEY && value != "true" && value != "false" => {
             Err("pill.hidden deve ser true ou false".into())
         }
@@ -193,6 +202,11 @@ mod tests {
         assert!(validate_setting("terminal.default", "xterm").is_err());
         assert!(validate_setting("editor.default", "vscode-insiders").is_ok());
         assert!(validate_setting("island.position", "right").is_ok());
-        assert!(validate_setting("island.position", "left").is_err());
+        assert!(validate_setting("island.position", "left").is_ok());
+        assert!(validate_setting("island.position", "center").is_err());
+        assert!(validate_setting("island.offset", "0.8").is_ok());
+        assert!(validate_setting("island.offset", "2").is_err());
+        assert!(validate_setting("island.hover_delay", "300").is_ok());
+        assert!(validate_setting("island.hover_delay", "-1").is_err());
     }
 }
