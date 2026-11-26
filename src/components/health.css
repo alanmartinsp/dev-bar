@@ -155,6 +155,35 @@
   margin-top: 2px;
 }
 
+/* Alça de arrastar, antes do primeiro número */
+.hp__grip {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 30px;
+  margin-left: -6px;
+  border-radius: 8px;
+  color: #6b707b;
+  cursor: grab;
+  touch-action: none;
+}
+
+.hp__grip:hover {
+  background: #1c1f25;
+  color: #f2f2f2;
+}
+
+.hp__grip:active {
+  cursor: grabbing;
+}
+
+.hp--v .hp__grip {
+  width: 30px;
+  height: 16px;
+  margin: 0 0 2px;
+}
+
 /* Sincronizando: progresso no próprio contorno */
 .hp--sync {
   gap: 10px;

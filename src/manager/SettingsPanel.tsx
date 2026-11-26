@@ -89,7 +89,7 @@ export function SettingsPanel() {
           <Row
             top
             title="Posição"
-            hint="Borda onde a pílula aparece ao encostar o mouse; o trocador abre no mesmo lugar. Você também pode arrastar a pílula para qualquer borda."
+            hint="Borda onde a pílula aparece ao encostar o mouse; o trocador abre no mesmo lugar. Você também pode arrastar a pílula pela alça ao lado do primeiro número."
           >
             <PositionPicker
               current={settings["island.position"]}
