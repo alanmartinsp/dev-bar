@@ -80,6 +80,10 @@ const MIGRATIONS: &[&str] = &[
         ('island.offset',      '0.5'),
         ('island.hover_delay', '300');
     "#,
+    // 5: atalho para mostrar a pílula sem o mouse.
+    r#"
+    INSERT OR IGNORE INTO settings (key, value) VALUES ('shortcut.show_pill', 'Ctrl+Alt+K');
+    "#,
 ];
 
 #[cfg(test)]

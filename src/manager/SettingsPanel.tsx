@@ -5,7 +5,7 @@ import { api, errorText, type AppsInfo } from "../api";
 import { useSettings, DEFAULT_SETTINGS } from "../hooks/useSettings";
 import { displayShortcut, shortcutFromEvent } from "../shortcutText";
 
-type ShortcutAction = "open_switcher" | "toggle_pill";
+type ShortcutAction = "open_switcher" | "toggle_pill" | "show_pill";
 
 const SECTIONS: { id: string; label: string; icon: LucideIcon }[] = [
   { id: "ilha", label: "Ilha", icon: AppWindow },
@@ -89,7 +89,7 @@ export function SettingsPanel() {
           <Row
             top
             title="Posição"
-            hint="Borda onde a pílula aparece ao encostar o mouse; o trocador abre no mesmo lugar. Você também pode arrastar a pílula pela alça ao lado do primeiro número."
+            hint="Borda onde a pílula aparece ao encostar o mouse; o trocador abre no mesmo lugar. Você também pode arrastar a pílula para qualquer borda; escolher uma borda aqui a coloca no centro dela."
           >
             <PositionPicker
               current={settings["island.position"]}
@@ -125,6 +125,12 @@ export function SettingsPanel() {
             title="Ligar ou desligar a pílula"
             hint="Atalho global."
             current={settings["shortcut.toggle_pill"] ?? DEFAULT_SETTINGS["shortcut.toggle_pill"]}
+          />
+          <ShortcutRow
+            action="show_pill"
+            title="Mostrar a pílula"
+            hint="Atalho global. Mostra a pílula por alguns segundos, como ao parar o mouse na borda."
+            current={settings["shortcut.show_pill"] ?? DEFAULT_SETTINGS["shortcut.show_pill"]}
           />
           <div className="fixed-keys">
             <span className="eyebrow">Dentro do trocador</span>

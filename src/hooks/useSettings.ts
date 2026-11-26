@@ -5,6 +5,7 @@ import { api, onEvent, SETTINGS_CHANGED } from "../api";
 export const DEFAULT_SETTINGS: Record<string, string> = {
   "shortcut.open_switcher": "Ctrl+Alt+J",
   "shortcut.toggle_pill": "Ctrl+Alt+H",
+  "shortcut.show_pill": "Ctrl+Alt+K",
   "fetch.cron": "0 */2 * * *",
   "fetch.max_parallel": "4",
   "terminal.default": "windows-terminal",

@@ -104,7 +104,7 @@ export const api = {
   pullRepo: (id: number) => invoke<{ commits: number; status: StoredStatus }>("pull_repo", { id }),
   syncAll: () => invoke<SyncSummary>("sync_all"),
   openRepoPage: (id: number) => invoke<string>("open_repo_page", { id }),
-  setShortcut: (action: "open_switcher" | "toggle_pill", accel: string) =>
+  setShortcut: (action: "open_switcher" | "toggle_pill" | "show_pill", accel: string) =>
     invoke<void>("set_shortcut", { action, accel }),
   getRepoCommands: (id: number) => invoke<string[]>("get_repo_commands", { id }),
   setRepoCommands: (id: number, commands: string[]) =>

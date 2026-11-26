@@ -138,6 +138,12 @@ pub fn set_setting(
 ) -> Result<(), String> {
     validate_setting(&key, &value)?;
     with_db(&db, |c| store::set_setting(c, &key, &value))?;
+    // Trocar a borda nas configurações volta a ilha para o centro dela: o
+    // ponto antigo (de um arraste) deixaria a ilha num lugar difícil de achar.
+    if key == window::POSITION_KEY {
+        with_db(&db, |c| store::set_setting(c, window::OFFSET_KEY, "0.5"))?;
+        let _ = app.emit(SETTINGS_CHANGED, window::OFFSET_KEY);
+    }
     if key.starts_with("fetch.") {
         monitor::reschedule(&app);
     }

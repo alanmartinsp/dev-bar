@@ -1,3 +1,4 @@
+import { useRef, type PointerEvent, type MouseEvent } from "react";
 import {
   AlertTriangle,
   ArrowDown,
@@ -26,28 +27,35 @@ const OPEN_ICON: Record<Anchor, LucideIcon> = {
   left: ChevronRight,
 };
 
+/** Distância, em px, que separa um arraste de um clique. */
+const DRAG_THRESHOLD = 4;
+
 /**
- * Alça de arrastar: segurar e mover leva a ilha para outro ponto de qualquer
- * borda. O Windows move a janela; ao soltar, o núcleo a encaixa na borda mais
- * próxima. É o único ponto da pílula que arrasta: o resto continua clicável.
+ * Arrastar a pílula: passado o limite com o botão pressionado, o núcleo
+ * entrega a janela ao Windows. O clique que encerra o arraste é ignorado.
  */
-function DragHandle() {
-  return (
-    <span
-      className="hp__grip"
-      role="button"
-      aria-label="Arrastar para mudar a ilha de lugar"
-      title="Arraste para mudar a ilha de lugar"
-      onPointerDown={(e) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
+function useDrag() {
+  const start = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
+  return {
+    onPointerDown: (e: PointerEvent) => {
+      start.current = e.button === 0 ? { x: e.screenX, y: e.screenY, dragging: false } : null;
+    },
+    onPointerMove: (e: PointerEvent) => {
+      const s = start.current;
+      if (!s || s.dragging || (e.buttons & 1) === 0) return;
+      if (Math.hypot(e.screenX - s.x, e.screenY - s.y) > DRAG_THRESHOLD) {
+        s.dragging = true;
         startIslandDrag().catch((err) => console.error("start_island_drag falhou", err));
-      }}
-      onClick={(e) => e.stopPropagation()}
-    >
-      <span className="hp__grip-bar" aria-hidden="true" />
-    </span>
-  );
+      }
+    },
+    onClickCapture: (e: MouseEvent) => {
+      if (start.current?.dragging) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+      start.current = null;
+    },
+  };
 }
 
 type HealthPillProps = {
@@ -74,8 +82,8 @@ const ITEMS: { category: HealthCategory; icon: LucideIcon; tone: string }[] = [
 /**
  * Pílula de saúde (protótipo B): resume todos os repos. Cada número abre o
  * trocador filtrado; o botão de sincronizar roda o "Sincronizar todos".
- * Horizontal no topo e na base da tela, vertical nas laterais. A alça ao lado
- * do primeiro número arrasta a ilha para outro ponto de qualquer borda.
+ * Horizontal no topo e na base da tela, vertical nas laterais. Arrastar a
+ * pílula a leva para outro ponto de qualquer borda.
  */
 export function HealthPill({
   health,
@@ -90,10 +98,11 @@ export function HealthPill({
 }: HealthPillProps) {
   const vertical = isVertical(anchor);
   const alert = health.problema > 0 || !!shortcutError;
+  const drag = useDrag();
 
   if (health.total === 0) {
     return (
-      <div className={`hp ${vertical ? "hp--v" : ""}`}>
+      <div className={`hp ${vertical ? "hp--v" : ""}`} {...drag}>
         <button type="button" className="hp__empty" onClick={onAddRepo}>
           {vertical ? "+ Repo" : `Nenhum repositório · adicionar`}
         </button>
@@ -108,6 +117,7 @@ export function HealthPill({
         className={`hp hp--sync ${vertical ? "hp--v" : ""}`}
         role="status"
         aria-label={`Sincronizando ${sync.done} de ${sync.total}`}
+        {...drag}
       >
         <RefreshCw size={15} className="spin" aria-hidden="true" />
         {!vertical && <span className="hp__sync-label">Sincronizando</span>}
@@ -140,11 +150,11 @@ export function HealthPill({
       className={`hp ${vertical ? "hp--v" : ""} ${alert ? "hp--alert" : ""}`}
       role="group"
       aria-label="Saúde dos repositórios"
-      title={shortcutError ?? `Abrir projetos (${switcherKey})`}
+      title={shortcutError ?? `Abrir projetos (${switcherKey}) · arraste para mover`}
       onClick={() => onOpen(null)}
+      {...drag}
     >
       {vertical && openButton}
-      <DragHandle />
       {ITEMS.filter((i) => i.category === "ok" || health[i.category] > 0).map(
         ({ category, icon: Icon, tone }) => (
           <button

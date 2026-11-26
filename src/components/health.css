@@ -155,52 +155,6 @@
   margin-top: 2px;
 }
 
-/* Alça de arrastar: um traço arredondado na curva da pílula, antes do
-   primeiro número. A área de clique é maior que o traço. */
-.hp__grip {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 14px;
-  height: 28px;
-  margin-right: 2px;
-  cursor: grab;
-  touch-action: none;
-}
-
-.hp__grip:active {
-  cursor: grabbing;
-}
-
-.hp__grip-bar {
-  width: 4px;
-  height: 16px;
-  border-radius: 2px;
-  background: #3d424c;
-  transition: background 120ms;
-}
-
-.hp__grip:hover .hp__grip-bar,
-.hp__grip:active .hp__grip-bar {
-  background: #9aa0ab;
-}
-
-/* Com a alça, a borda esquerda fica mais curta: o traço fica no centro da curva */
-.hp:not(.hp--v):has(> .hp__grip) {
-  padding-left: 8px;
-}
-
-.hp--v .hp__grip {
-  width: 28px;
-  height: 14px;
-  margin: 0 0 4px;
-}
-
-.hp--v .hp__grip-bar {
-  width: 16px;
-  height: 4px;
-}
-
 /* Sincronizando: progresso no próprio contorno */
 .hp--sync {
   gap: 10px;

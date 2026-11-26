@@ -22,12 +22,13 @@ Os dados ficam em `%APPDATA%\dev-bar\dev-bar.db`. Desinstalar não apaga esse ar
 | Ação | Como |
 | --- | --- |
 | Ver a saúde dos repos | Pare o mouse na borda da tela onde a pílula está (topo, direita, base ou esquerda, em qualquer ponto). O atraso para aparecer é configurável |
-| Mudar a ilha de lugar | Arraste pela alça (⋮⋮) ao lado do primeiro número da pílula: ao soltar, ela vai para a borda mais próxima. Ou escolha a borda e o ponto em Configurações → Ilha |
+| Mudar a ilha de lugar | Arraste a pílula: ao soltar, ela vai para a borda mais próxima. Ou escolha a borda e o ponto em Configurações → Ilha |
 | Trocar de projeto | `Ctrl+Alt+J`, digite parte do nome ou use `1–4` para os recentes |
 | Abrir o trocador pelo mouse | Clique na pílula; clicar num número abre já filtrado (ex.: só os atrasados, com "Pull nos N") |
 | Ações rápidas no trocador | Botões em cada linha: pull (`Ctrl+U`), editor (`Enter`), terminal (`Ctrl+T`), Explorador de Arquivos (`Ctrl+E`), página do repo (`Ctrl+O`) e fixar (`Ctrl+P`) |
 | Sincronizar todos | Botão na pílula ou no rodapé do trocador |
 | Ligar ou desligar a pílula | `Ctrl+Alt+H` ou menu da bandeja |
+| Mostrar a pílula sem o mouse | `Ctrl+Alt+K` (configurável): aparece por alguns segundos, como ao parar o mouse na borda; apertar de novo esconde |
 | Cadastro e configurações | Menu da bandeja |
 
 ## Desenvolvimento

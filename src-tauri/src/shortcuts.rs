@@ -18,15 +18,18 @@ use crate::window;
 pub enum Action {
     OpenSwitcher,
     TogglePill,
+    /// Mostra a pílula como se o cursor estivesse sobre a área dela.
+    ShowPill,
 }
 
 impl Action {
-    pub const ALL: [Action; 2] = [Action::OpenSwitcher, Action::TogglePill];
+    pub const ALL: [Action; 3] = [Action::OpenSwitcher, Action::TogglePill, Action::ShowPill];
 
     fn setting_key(self) -> &'static str {
         match self {
             Action::OpenSwitcher => "shortcut.open_switcher",
             Action::TogglePill => "shortcut.toggle_pill",
+            Action::ShowPill => "shortcut.show_pill",
         }
     }
 
@@ -34,6 +37,7 @@ impl Action {
         match self {
             Action::OpenSwitcher => "Ctrl+Alt+J",
             Action::TogglePill => "Ctrl+Alt+H",
+            Action::ShowPill => "Ctrl+Alt+K",
         }
     }
 
@@ -41,6 +45,7 @@ impl Action {
         match self {
             Action::OpenSwitcher => window::open_switcher(app),
             Action::TogglePill => window::toggle_pill(app),
+            Action::ShowPill => window::peek_pill(app),
         }
     }
 }

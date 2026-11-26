@@ -72,6 +72,10 @@ const HIDE_DELAY: Duration = Duration::from_millis(400);
 /// Tempo padrão com o cursor parado na área antes de mostrar a pílula.
 const DEFAULT_SHOW_DELAY: Duration = Duration::from_millis(300);
 
+/// Quanto tempo a pílula fica à mostra pelo atalho "Mostrar a pílula" (com o
+/// cursor sobre ela, continua à mostra como no hover).
+const PEEK_DURATION: Duration = Duration::from_secs(3);
+
 /// Maior atraso aceito em `island.hover_delay`, em milissegundos.
 pub const MAX_HOVER_DELAY_MS: u64 = 2000;
 
@@ -108,6 +112,8 @@ struct Inner {
     show_delay: Duration,
     /// A pílula está sendo arrastada (o Windows move a janela).
     dragging: bool,
+    /// Pílula mostrada pelo atalho até este instante.
+    peek_until: Option<Instant>,
     mode: Mode,
     /// Última janela de outro app em primeiro plano (HWND como inteiro), para
     /// devolver o foco quando a ilha fecha com `Esc`.
@@ -204,6 +210,19 @@ fn spawn_hover_watch(app: AppHandle) {
                 inside_since = None;
                 continue;
             }
+            // Mostrada pelo atalho: fica à mostra até o prazo, sem esperar o
+            // cursor (nem o atraso do hover).
+            let peeking = inner.peek_until.is_some_and(|t| Instant::now() < t);
+            if peeking {
+                outside_since = None;
+                inside_since = None;
+                if !inner.visible {
+                    platform::show_no_activate(inner.hwnd);
+                    inner.visible = true;
+                }
+                continue;
+            }
+            inner.peek_until = None;
             let inside = !inner.pill_hidden
                 && match (inner.hover_zone, platform::cursor_pos()) {
                     (Some(zone), Some(pos)) => zone.contains(pos),
@@ -314,6 +333,28 @@ pub fn apply_pill_hidden(app: &AppHandle, hidden: bool) {
         }
     }
     let _ = app.emit(PILL_HIDDEN_EVENT, hidden);
+}
+
+/// Atalho "Mostrar a pílula": mostra a pílula como se o cursor estivesse na
+/// área dela, por alguns segundos. Funciona também com a pílula desligada.
+/// Apertar de novo com ela à mostra esconde.
+pub fn peek_pill(app: &AppHandle) {
+    let state = app.state::<IslandState>();
+    let mut inner = state.0.lock().unwrap();
+    if inner.mode != Mode::Pill {
+        return;
+    }
+    if inner.visible && inner.peek_until.is_some() {
+        inner.peek_until = None;
+        platform::hide(inner.hwnd);
+        inner.visible = false;
+        return;
+    }
+    inner.peek_until = Some(Instant::now() + PEEK_DURATION);
+    if !inner.visible {
+        platform::show_no_activate(inner.hwnd);
+        inner.visible = true;
+    }
 }
 
 /// Evento com o novo estado da pílula (`true` = desligada).
