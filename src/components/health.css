@@ -160,13 +160,18 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 18px;
-  height: 30px;
-  margin-left: -6px;
-  border-radius: 8px;
+  width: 22px;
+  height: 28px;
+  margin-right: 4px;
+  border-radius: 999px;
   color: #6b707b;
   cursor: grab;
   touch-action: none;
+}
+
+/* Com a alça, a borda esquerda fica mais curta: a alça ocupa o centro da curva */
+.hp:not(.hp--v):has(> .hp__grip) {
+  padding-left: 6px;
 }
 
 .hp__grip:hover {
@@ -179,9 +184,9 @@
 }
 
 .hp--v .hp__grip {
-  width: 30px;
-  height: 16px;
-  margin: 0 0 2px;
+  width: 28px;
+  height: 22px;
+  margin: 0 0 4px;
 }
 
 /* Sincronizando: progresso no próprio contorno */
