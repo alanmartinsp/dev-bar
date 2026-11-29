@@ -84,6 +84,10 @@ const MIGRATIONS: &[&str] = &[
     r#"
     INSERT OR IGNORE INTO settings (key, value) VALUES ('shortcut.show_pill', 'Ctrl+Alt+K');
     "#,
+    // 6: link da página do repo, quando não é o derivado do remoto.
+    r#"
+    ALTER TABLE repos ADD COLUMN page_url TEXT;
+    "#,
 ];
 
 #[cfg(test)]

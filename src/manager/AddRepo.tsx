@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AlertTriangle, Check, ChevronRight, Folder } from "lucide-react";
 import type { FolderInfo, Group, Repo } from "../api";
-import { BranchField, CommandsEditor, GroupField } from "./repoFields";
+import { BranchField, CommandsEditor, GroupField, PageUrlField } from "./repoFields";
 import { useRepoDraft } from "./useRepoDraft";
 
 type AddRepoProps = {
@@ -67,7 +67,7 @@ export function AddRepo({
               Remoto <code>origin</code>: <code>{info.remote_url}</code>
             </Detected>
           ) : (
-            <Detected>Sem remoto origin: o fetch e a página do repo ficam indisponíveis</Detected>
+            <Detected>Sem remoto origin: o fetch fica indisponível</Detected>
           )}
           {info.default_branch ? (
             <Detected ok>
@@ -101,6 +101,12 @@ export function AddRepo({
           value={input.default_branch}
           onChange={(b) => set("default_branch", b)}
           hint="O estado “atrás” e o pull comparam sempre com ela."
+        />
+
+        <PageUrlField
+          value={input.page_url}
+          defaultUrl={info.default_page_url}
+          onChange={(url) => set("page_url", url)}
         />
 
         <div className="add__more">

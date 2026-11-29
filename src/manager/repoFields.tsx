@@ -181,6 +181,68 @@ export function BranchField({
   );
 }
 
+/**
+ * Link da página do repo. Vem preenchido com o derivado do remoto; `null`
+ * (igual ao derivado ou vazio) continua seguindo o remoto.
+ */
+export function PageUrlField({
+  value,
+  defaultUrl,
+  onChange,
+}: {
+  value: string | null;
+  defaultUrl: string | null;
+  onChange: (url: string | null) => void;
+}) {
+  const normalize = (t: string) => (t.trim() === "" || t.trim() === defaultUrl ? null : t.trim());
+  const [text, setText] = useState(value ?? defaultUrl ?? "");
+
+  // Descartar ou salvar muda o valor por fora: o texto acompanha.
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    if (value !== normalize(text)) setText(value ?? defaultUrl ?? "");
+  }
+
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor="repo-page">
+        Link da página
+      </label>
+      <input
+        id="repo-page"
+        className="input mono"
+        placeholder={defaultUrl ?? "https://bitbucket.org/time/repo"}
+        value={text}
+        title={text}
+        spellCheck={false}
+        onChange={(e) => {
+          setText(e.target.value);
+          onChange(normalize(e.target.value));
+        }}
+        onBlur={() => setText(value ?? defaultUrl ?? "")}
+      />
+      <span className="hint">
+        Aberto em “Página do repo”. Por padrão é o link do remoto; troque se ele não levar à página
+        certa.
+      </span>
+      {value !== null && defaultUrl && (
+        <button
+          type="button"
+          className="btn btn--small field__reset"
+          title={`Voltar para ${defaultUrl}`}
+          onClick={() => {
+            setText(defaultUrl);
+            onChange(null);
+          }}
+        >
+          Usar o do remoto
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Lista ordenada dos comandos rodados no terminal ao trocar para o repo. */
 export function CommandsEditor({
   commands,

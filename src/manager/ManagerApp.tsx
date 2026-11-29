@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { Check, RefreshCw } from "lucide-react";
+import { Check, FolderGit2, RefreshCw, Settings } from "lucide-react";
 import {
   api,
   errorText,
@@ -142,6 +142,7 @@ export default function ManagerApp() {
               repo={selected}
               status={statuses.get(selected.id) ?? null}
               groups={groups}
+              syncingAll={!!sync}
               onSaved={(repo) => setSelectedId(repo.id)}
               onRemoved={() => setSelectedId(null)}
             />
@@ -164,7 +165,6 @@ export default function ManagerApp() {
       <header className="topbar">
         <div className="brand">
           <span className="brand__logo" aria-hidden="true" />
-          <span className="brand__name">dev-bar</span>
         </div>
         <nav className="tabs" role="tablist">
           <button
@@ -173,6 +173,7 @@ export default function ManagerApp() {
             aria-selected={tab === "repos"}
             onClick={() => setTab("repos")}
           >
+            <FolderGit2 size={15} aria-hidden="true" />
             Repositórios <span className="tabs__count">{repos.length}</span>
           </button>
           <button
@@ -181,6 +182,7 @@ export default function ManagerApp() {
             aria-selected={tab === "settings"}
             onClick={() => setTab("settings")}
           >
+            <Settings size={15} aria-hidden="true" />
             Configurações
           </button>
         </nav>

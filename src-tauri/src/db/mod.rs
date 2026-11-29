@@ -143,7 +143,8 @@ mod tests {
                 "group_id",
                 "default_branch",
                 "pinned",
-                "created_at"
+                "created_at",
+                "page_url"
             ]
         );
         assert_eq!(

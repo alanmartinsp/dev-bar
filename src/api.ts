@@ -7,6 +7,10 @@ export type Repo = {
   name: string;
   path: string;
   remote_url: string | null;
+  /** Link da página definido pelo usuário; `null` usa o derivado do remoto. */
+  page_url: string | null;
+  /** Link da página derivado do remoto. */
+  default_page_url: string | null;
   group_id: number | null;
   default_branch: string;
   pinned: boolean;
@@ -16,7 +20,7 @@ export type Repo = {
 };
 
 /** Dados editáveis de um repositório. */
-export type RepoInput = Omit<Repo, "id" | "created_at" | "missing">;
+export type RepoInput = Omit<Repo, "id" | "created_at" | "missing" | "default_page_url">;
 
 export type Group = { id: number; name: string; sort_order: number };
 
@@ -25,6 +29,7 @@ export type FolderInfo = {
   path: string;
   name: string;
   remote_url: string | null;
+  default_page_url: string | null;
   default_branch: string | null;
   remote_branches: string[];
 };
@@ -102,6 +107,7 @@ export const api = {
   refreshRepo: (id: number, fetch: boolean) => invoke<StoredStatus>("refresh_repo", { id, fetch }),
   previewCron: (expr: string) => invoke<string[]>("preview_cron", { expr }),
   pullRepo: (id: number) => invoke<{ commits: number; status: StoredStatus }>("pull_repo", { id }),
+  syncRepo: (id: number) => invoke<SyncOutcome>("sync_repo", { id }),
   syncAll: () => invoke<SyncSummary>("sync_all"),
   openRepoPage: (id: number) => invoke<string>("open_repo_page", { id }),
   setShortcut: (action: "open_switcher" | "toggle_pill" | "show_pill", accel: string) =>

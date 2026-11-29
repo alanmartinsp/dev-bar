@@ -132,11 +132,6 @@ code {
   background: var(--text);
 }
 
-.brand__name {
-  font-size: 15px;
-  font-weight: 700;
-}
-
 .tabs {
   display: flex;
   gap: 4px;
@@ -489,6 +484,11 @@ code {
   white-space: pre-wrap;
 }
 
+.banner--ok {
+  background: #12301f;
+  color: #7fd6a4;
+}
+
 .banner--warn {
   background: #33290d;
   color: #f2c94c;
@@ -528,6 +528,10 @@ code {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.field__reset {
+  align-self: flex-start;
 }
 
 /* ── Avatar e estado ────────────────────────────────── */

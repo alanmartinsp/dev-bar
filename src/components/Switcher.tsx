@@ -7,11 +7,9 @@ import {
   CircleDot,
   Clock,
   Code2,
-  ExternalLink,
   Folder,
   FolderOpen,
   GitBranch,
-  Github,
   Pencil,
   Plus,
   RefreshCw,
@@ -24,7 +22,9 @@ import {
 import { api, errorText, type Project } from "../api";
 import { openExplorer, openTerminal, switchRepo, switcherData, type SwitchReport } from "../core";
 import { fuzzyFilter } from "../fuzzy";
+import { pageOf, providerOf } from "../provider";
 import { pullBlocker, statusText } from "../statusText";
+import { ProviderIcon } from "./ProviderIcon";
 import { useSyncProgress } from "../hooks/useSyncProgress";
 import { editorLabel, useSettings } from "../hooks/useSettings";
 import { avatarColors, initials } from "../avatar";
@@ -240,7 +240,7 @@ export function Switcher({ initialFilter = null, onClose, onSwitched }: Switcher
   };
 
   const openPageFor = (project: Project | undefined) => {
-    if (!project?.repo.remote_url) return;
+    if (!project || !pageOf(project.repo)) return;
     api.openRepoPage(project.repo.id).catch((e) => setError(errorText(e)));
   };
 
@@ -491,8 +491,7 @@ function ProjectRow({
   const { repo, status, group } = project;
   const text = statusText(status, repo.default_branch);
   const colors = avatarColors(repo.name);
-  const remote = repo.remote_url ?? "";
-  const PageIcon = remote.includes("github.com") ? Github : ExternalLink;
+  const page = pageOf(repo);
   const pullReason = pullDisabledReason(project);
   const behind = status?.state === "atras" && !pullReason;
 
@@ -553,12 +552,12 @@ function ProjectRow({
           <FolderOpen size={14} />
         </IconButton>
         <IconButton
-          label={repo.remote_url ? "Abrir repositório no navegador" : "Sem remoto origin"}
+          label={page ? "Abrir repositório no navegador" : "Sem link da página"}
           hint="Ctrl+O"
-          disabled={!repo.remote_url}
+          disabled={!page}
           onClick={onPage}
         >
-          <PageIcon size={14} />
+          <ProviderIcon provider={providerOf(repo)} size={14} />
         </IconButton>
         <IconButton
           label={repo.pinned ? "Desafixar" : "Fixar"}

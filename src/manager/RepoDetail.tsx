@@ -2,38 +2,69 @@ import { useState } from "react";
 import {
   AlertTriangle,
   Code2,
-  ExternalLink,
   FolderOpen,
-  Github,
   GitBranch,
+  RefreshCw,
   SquareTerminal,
   Trash2,
 } from "lucide-react";
-import { api, errorText, type Group, type Repo, type StoredStatus } from "../api";
+import { api, errorText, type Group, type Repo, type StoredStatus, type SyncOutcome } from "../api";
+import { ProviderIcon } from "../components/ProviderIcon";
 import { openEditor, openExplorer, openTerminal } from "../core";
 import { editorLabel, useSettings } from "../hooks/useSettings";
+import { pageOf, providerOf } from "../provider";
 import { statusText, timeAgo } from "../statusText";
-import { BranchField, CommandsEditor, GroupField, RepoAvatar } from "./repoFields";
+import { outcomeLine } from "../syncText";
+import { BranchField, CommandsEditor, GroupField, PageUrlField, RepoAvatar } from "./repoFields";
 import { useRepoDraft } from "./useRepoDraft";
 
 type RepoDetailProps = {
   repo: Repo;
   status: StoredStatus | null;
   groups: Group[];
+  /** "Sincronizar todos" em andamento. */
+  syncingAll: boolean;
   onSaved: (repo: Repo) => void;
   onRemoved: () => void;
 };
 
+const OUTCOME_TONE: Record<SyncOutcome["kind"], string> = {
+  updated: "ok",
+  up_to_date: "ok",
+  needs_you: "warn",
+  error: "error",
+};
+
 /** Painel da direita: resumo, ações rápidas e edição do repo selecionado. */
-export function RepoDetail({ repo, status, groups, onSaved, onRemoved }: RepoDetailProps) {
+export function RepoDetail({
+  repo,
+  status,
+  groups,
+  syncingAll,
+  onSaved,
+  onRemoved,
+}: RepoDetailProps) {
   const draft = useRepoDraft({ kind: "edit", repo }, onSaved);
   const { input, set } = draft;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const text = statusText(status, repo.default_branch);
-  const PageIcon = repo.remote_url?.includes("github.com") ? Github : ExternalLink;
+  const page = pageOf(repo);
+  const [syncing, setSyncing] = useState(false);
+  const [outcome, setOutcome] = useState<SyncOutcome | null>(null);
   const editor = editorLabel(useSettings().settings);
 
   const act = (action: Promise<unknown>) => action.catch((e) => draft.setError(errorText(e)));
+
+  const sync = () => {
+    setSyncing(true);
+    setOutcome(null);
+    draft.setError(null);
+    api
+      .syncRepo(repo.id)
+      .then(setOutcome)
+      .catch((e) => draft.setError(errorText(e)))
+      .finally(() => setSyncing(false));
+  };
 
   const remove = () =>
     api
@@ -87,12 +118,26 @@ export function RepoDetail({ repo, status, groups, onSaved, onRemoved }: RepoDet
           <button
             type="button"
             className="btn"
-            disabled={!repo.remote_url}
-            title={repo.remote_url ? undefined : "Repo sem remoto"}
+            disabled={!page}
+            title={page ?? "Sem link: defina um no campo “Link da página”"}
             onClick={() => act(api.openRepoPage(repo.id))}
           >
-            <PageIcon size={15} aria-hidden="true" />
+            <ProviderIcon provider={providerOf(repo)} size={15} />
             Página do repo
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={repo.missing || !repo.remote_url || syncing || syncingAll}
+            title={
+              repo.remote_url
+                ? "Fetch e, se o repo estiver limpo e na branch padrão, pull"
+                : "Repo sem remoto"
+            }
+            onClick={sync}
+          >
+            <RefreshCw size={15} className={syncing ? "spin" : undefined} aria-hidden="true" />
+            {syncing ? "Sincronizando…" : "Sincronizar"}
           </button>
         </div>
       </header>
@@ -101,6 +146,15 @@ export function RepoDetail({ repo, status, groups, onSaved, onRemoved }: RepoDet
         <p className="banner banner--warn" role="status">
           <AlertTriangle size={15} aria-hidden="true" />A pasta deste repositório não existe mais.
           Ele continua cadastrado até você remover.
+        </p>
+      )}
+
+      {outcome && (
+        <p className={`banner banner--${OUTCOME_TONE[outcome.kind]}`} role="status">
+          {outcomeLine(outcome)}
+          <button type="button" className="banner__close" onClick={() => setOutcome(null)}>
+            Fechar
+          </button>
         </p>
       )}
 
@@ -175,6 +229,11 @@ export function RepoDetail({ repo, status, groups, onSaved, onRemoved }: RepoDet
             <span className="field__label">Remoto (origin)</span>
             <span className="input input--static mono">{repo.remote_url ?? "sem remoto"}</span>
           </div>
+          <PageUrlField
+            value={input.page_url}
+            defaultUrl={repo.default_page_url}
+            onChange={(url) => set("page_url", url)}
+          />
         </section>
       </div>
 

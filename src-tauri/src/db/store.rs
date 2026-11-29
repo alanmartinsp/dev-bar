@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use rusqlite::{params, Connection, ErrorCode, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 
+use crate::git::remote;
 use crate::git::status::{LastCommit, RepoStatus, State};
 
 #[derive(Debug, thiserror::Error)]
@@ -28,6 +29,10 @@ pub struct Repo {
     pub name: String,
     pub path: String,
     pub remote_url: Option<String>,
+    /// Link da página definido pelo usuário; `None` usa o derivado do remoto.
+    pub page_url: Option<String>,
+    /// Link derivado do remoto (calculado na leitura, não gravado).
+    pub default_page_url: Option<String>,
     pub group_id: Option<i64>,
     pub default_branch: String,
     pub pinned: bool,
@@ -36,12 +41,24 @@ pub struct Repo {
     pub missing: bool,
 }
 
+impl Repo {
+    /// Página do repo no navegador: a definida pelo usuário ou a do remoto.
+    pub fn page(&self) -> Option<&str> {
+        self.page_url
+            .as_deref()
+            .or(self.default_page_url.as_deref())
+    }
+}
+
 /// Dados editáveis de um repositório (cadastro e edição).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct RepoInput {
     pub name: String,
     pub path: String,
     pub remote_url: Option<String>,
+    /// Vazio ou `None` usa o link derivado do remoto.
+    #[serde(default)]
+    pub page_url: Option<String>,
     pub group_id: Option<i64>,
     pub default_branch: String,
     pub pinned: bool,
@@ -55,14 +72,17 @@ pub struct Group {
 }
 
 const REPO_COLUMNS: &str =
-    "id, name, path, remote_url, group_id, default_branch, pinned, created_at";
+    "id, name, path, remote_url, group_id, default_branch, pinned, created_at, page_url";
 
 fn repo_from_row(row: &Row<'_>) -> rusqlite::Result<Repo> {
+    let remote_url: Option<String> = row.get(3)?;
     Ok(Repo {
         id: row.get(0)?,
         name: row.get(1)?,
         path: row.get(2)?,
-        remote_url: row.get(3)?,
+        default_page_url: remote_url.as_deref().and_then(remote::web_url),
+        remote_url,
+        page_url: row.get(8)?,
         group_id: row.get(4)?,
         default_branch: row.get(5)?,
         pinned: row.get(6)?,
@@ -84,6 +104,34 @@ fn validate(input: &RepoInput) -> Result<()> {
         ));
     }
     Ok(())
+}
+
+/// Normaliza o link da página: vazio vira `None` e sem esquema ganha
+/// `https://`. Só aceita http(s), porque o link é aberto pelo sistema.
+fn normalize_page_url(value: Option<&str>) -> Result<Option<String>> {
+    let Some(url) = value.map(str::trim).filter(|v| !v.is_empty()) else {
+        return Ok(None);
+    };
+    let url = if url.contains("://") {
+        url.to_string()
+    } else {
+        format!("https://{url}")
+    };
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"));
+    let host = rest
+        .and_then(|r| r.split(['/', '?', '#']).next())
+        .unwrap_or_default();
+    // `git@host:org/repo` é um remoto, não uma página.
+    let is_remote = host.contains('@');
+    if host.is_empty() || is_remote || url.chars().any(char::is_whitespace) {
+        return Err(StoreError::Invalid(
+            "o link da página deve ser um endereço http(s), como https://bitbucket.org/time/repo"
+                .into(),
+        ));
+    }
+    Ok(Some(url))
 }
 
 /// Traduz a violação de `UNIQUE(path)` para um erro de domínio.
@@ -118,16 +166,18 @@ pub fn get_repo(conn: &Connection, id: i64) -> Result<Repo> {
 
 pub fn create_repo(conn: &Connection, input: &RepoInput) -> Result<Repo> {
     validate(input)?;
+    let page_url = normalize_page_url(input.page_url.as_deref())?;
     conn.execute(
-        "INSERT INTO repos (name, path, remote_url, group_id, default_branch, pinned)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        "INSERT INTO repos (name, path, remote_url, group_id, default_branch, pinned, page_url)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         params![
             input.name.trim(),
             input.path,
             input.remote_url,
             input.group_id,
             input.default_branch.trim(),
-            input.pinned
+            input.pinned,
+            page_url
         ],
     )
     .map_err(|e| map_unique(e, &input.path))?;
@@ -136,10 +186,11 @@ pub fn create_repo(conn: &Connection, input: &RepoInput) -> Result<Repo> {
 
 pub fn update_repo(conn: &Connection, id: i64, input: &RepoInput) -> Result<Repo> {
     validate(input)?;
+    let page_url = normalize_page_url(input.page_url.as_deref())?;
     let changed = conn
         .execute(
             "UPDATE repos SET name = ?2, path = ?3, remote_url = ?4, group_id = ?5,
-                              default_branch = ?6, pinned = ?7
+                              default_branch = ?6, pinned = ?7, page_url = ?8
              WHERE id = ?1",
             params![
                 id,
@@ -148,7 +199,8 @@ pub fn update_repo(conn: &Connection, id: i64, input: &RepoInput) -> Result<Repo
                 input.remote_url,
                 input.group_id,
                 input.default_branch.trim(),
-                input.pinned
+                input.pinned,
+                page_url
             ],
         )
         .map_err(|e| map_unique(e, &input.path))?;
@@ -437,10 +489,42 @@ mod tests {
             name: name.into(),
             path: path.into(),
             remote_url: Some(format!("git@github.com:empresa/{name}.git")),
+            page_url: None,
             group_id: None,
             default_branch: "main".into(),
             pinned: false,
         }
+    }
+
+    #[test]
+    fn pagina_do_repo_usa_o_remoto_ate_o_usuario_definir_outra() {
+        let (_d, conn) = conn();
+        let mut data = input("crm-api", "C:/r/crm-api");
+        let repo = create_repo(&conn, &data).unwrap();
+        assert_eq!(repo.page_url, None);
+        assert_eq!(repo.page(), Some("https://github.com/empresa/crm-api"));
+
+        data.page_url = Some(" bitbucket.org/time/crm ".into());
+        let repo = update_repo(&conn, repo.id, &data).unwrap();
+        assert_eq!(repo.page(), Some("https://bitbucket.org/time/crm"));
+
+        data.page_url = Some("".into());
+        let repo = update_repo(&conn, repo.id, &data).unwrap();
+        assert_eq!(repo.page(), Some("https://github.com/empresa/crm-api"));
+    }
+
+    #[test]
+    fn pagina_do_repo_so_aceita_http() {
+        for url in [
+            "file:///C:/Windows/system32/calc.exe",
+            "git@bitbucket.org:time/crm.git",
+            "ssh://git@bitbucket.org/time/crm.git",
+            "https://",
+            "https://bitbucket.org/meu repo",
+        ] {
+            assert!(normalize_page_url(Some(url)).is_err(), "{url}");
+        }
+        assert!(normalize_page_url(Some("http://git.empresa:7990/projects/X")).is_ok());
     }
 
     #[test]

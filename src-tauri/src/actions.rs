@@ -10,7 +10,6 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::db::store::{self, Repo, StoredStatus};
 use crate::db::Db;
 use crate::git::pull::{self, Blocked};
-use crate::git::remote;
 use crate::monitor;
 use crate::window::{self, Mode};
 
@@ -180,6 +179,31 @@ pub async fn sync_all(app: AppHandle) -> Result<SyncSummary, String> {
     Ok(summary)
 }
 
+/// Sincroniza um repo só: fetch e, se for seguro, fast-forward. Usa a mesma
+/// trava do "Sincronizar todos", para dois `git` não disputarem o mesmo repo.
+#[tauri::command]
+pub async fn sync_repo(app: AppHandle, id: i64) -> Result<SyncOutcome, String> {
+    let repo = app
+        .state::<Db>()
+        .with(|c| store::get_repo(c, id))
+        .map_err(|e| e.to_string())?;
+    if app
+        .state::<SyncState>()
+        .running
+        .swap(true, Ordering::SeqCst)
+    {
+        return Err("já há uma sincronização em andamento".into());
+    }
+    let task_app = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || sync_one(&task_app, &repo))
+        .await
+        .map_err(|e| e.to_string());
+    app.state::<SyncState>()
+        .running
+        .store(false, Ordering::SeqCst);
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -213,19 +237,18 @@ mod tests {
     }
 }
 
-/// Abre no navegador a página do repositório (GitHub, Azure DevOps...),
-/// montada a partir do remoto `origin` (T27).
+/// Abre no navegador a página do repositório (GitHub, Bitbucket, Azure
+/// DevOps...): o link definido pelo usuário ou o derivado do remoto (T27).
 #[tauri::command]
 pub fn open_repo_page(app: AppHandle, id: i64) -> Result<String, String> {
     let repo = app
         .state::<Db>()
         .with(|c| store::get_repo(c, id))
         .map_err(|e| e.to_string())?;
-    let remote = repo
-        .remote_url
-        .ok_or("o repositório não tem remoto origin cadastrado")?;
-    let url = remote::web_url(&remote)
-        .ok_or_else(|| format!("não sei abrir este remoto no navegador: {remote}"))?;
+    let url = repo
+        .page()
+        .ok_or("o repositório não tem link da página; defina um no cadastro dele")?
+        .to_string();
     tauri_plugin_opener::open_url(&url, None::<&str>).map_err(|e| e.to_string())?;
     Ok(url)
 }

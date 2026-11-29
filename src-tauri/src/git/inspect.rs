@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
+use super::remote;
 use super::{run, GitError};
 
 /// Branches que o cadastro oferece como padrão.
@@ -17,6 +18,8 @@ pub struct FolderInfo {
     /// Nome sugerido: o nome da pasta raiz.
     pub name: String,
     pub remote_url: Option<String>,
+    /// Página do repo derivada do remoto.
+    pub default_page_url: Option<String>,
     /// Branch padrão detectada pelo `origin/HEAD`, ou `main`/`master` se existir.
     pub default_branch: Option<String>,
     /// Quais de `main` e `master` existem em `origin`.
@@ -71,6 +74,7 @@ pub fn inspect(folder: &Path) -> Result<FolderInfo, InspectError> {
     Ok(FolderInfo {
         path: root.display().to_string(),
         name,
+        default_page_url: remote_url.as_deref().and_then(remote::web_url),
         remote_url,
         default_branch,
         remote_branches,

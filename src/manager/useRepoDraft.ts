@@ -6,7 +6,13 @@ export type FormTarget = { kind: "new"; info: FolderInfo } | { kind: "edit"; rep
 
 function initialInput(target: FormTarget): RepoInput {
   if (target.kind === "edit") {
-    const { id: _id, created_at: _created, missing: _missing, ...input } = target.repo;
+    const {
+      id: _id,
+      created_at: _created,
+      missing: _missing,
+      default_page_url: _defaultPage,
+      ...input
+    } = target.repo;
     return input;
   }
   const { info } = target;
@@ -14,6 +20,7 @@ function initialInput(target: FormTarget): RepoInput {
     name: info.name,
     path: info.path,
     remote_url: info.remote_url,
+    page_url: null,
     group_id: null,
     default_branch: info.default_branch ?? "main",
     pinned: false,
@@ -66,7 +73,10 @@ export function useRepoDraft(target: FormTarget, onSaved: (repo: Repo) => void) 
           ? await api.updateRepo(target.repo.id, input)
           : await api.createRepo(input);
       await api.setRepoCommands(repo.id, commands);
-      setSaved(input);
+      // O núcleo normaliza o link (ex.: acrescenta `https://`).
+      const stored = { ...input, page_url: repo.page_url };
+      setSaved(stored);
+      setInput(stored);
       setSavedCommands(commands);
       onSaved(repo);
     } catch (err) {

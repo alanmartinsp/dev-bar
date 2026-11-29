@@ -80,6 +80,7 @@ pub fn run() {
             manager::inspect_folder,
             actions::pull_repo,
             actions::sync_all,
+            actions::sync_repo,
             actions::open_repo_page,
             monitor::list_statuses,
             monitor::refresh_repo,
