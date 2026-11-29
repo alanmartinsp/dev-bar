@@ -77,6 +77,7 @@ npm run tauri build
   - `window` — janela da barra, modos, posição nas bordas, arraste e visibilidade (hover, tela cheia)
   - `shortcuts` — atalhos globais configuráveis
   - `switcher` — troca de contexto (editor, terminal e Explorador)
+  - `size` — tamanho da pasta de um repo
   - `apps` — detecção e escolha do editor e do shell do terminal
   - `git` — status, pull seguro, inspeção de pastas e URL do remoto
   - `monitor` — fetch agendado (cron) e cache de status

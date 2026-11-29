@@ -67,6 +67,9 @@ export type SyncSummary = {
   items: { repo_id: number; name: string; outcome: SyncOutcome }[];
 };
 
+/** Tamanho da pasta de um repo, em bytes. */
+export type RepoSize = { total: number; git: number };
+
 export type SyncProgress = { done: number; total: number };
 
 /** Editor ou terminal conhecido; `path` é `null` quando não está instalado. */
@@ -107,6 +110,8 @@ export const api = {
   refreshRepo: (id: number, fetch: boolean) => invoke<StoredStatus>("refresh_repo", { id, fetch }),
   previewCron: (expr: string) => invoke<string[]>("preview_cron", { expr }),
   pullRepo: (id: number) => invoke<{ commits: number; status: StoredStatus }>("pull_repo", { id }),
+  /** `null` quando outro pedido cancelou a conta. */
+  repoSize: (id: number) => invoke<RepoSize | null>("repo_size", { id }),
   syncRepo: (id: number) => invoke<SyncOutcome>("sync_repo", { id }),
   syncAll: () => invoke<SyncSummary>("sync_all"),
   openRepoPage: (id: number) => invoke<string>("open_repo_page", { id }),
