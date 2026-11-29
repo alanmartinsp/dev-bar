@@ -285,7 +285,15 @@ mod tests {
         git(&f.other, &["push", "-q", "origin", "main"]);
         git(&f.work, &["fetch", "-q", "origin"]);
         let merge = std::process::Command::new("git")
-            .args(["-C", f.work.to_str().unwrap(), "merge", "origin/main"])
+            .args(["-C", f.work.to_str().unwrap()])
+            // Sem autor o merge falha antes do conflito (máquina sem git configurado).
+            .args([
+                "-c",
+                "user.name=Teste",
+                "-c",
+                "user.email=teste@example.com",
+            ])
+            .args(["merge", "origin/main"])
             .output()
             .unwrap();
         assert!(!merge.status.success(), "o merge deveria ter conflito");
