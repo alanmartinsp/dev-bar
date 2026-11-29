@@ -1,6 +1,6 @@
 [package]
 name = "dev-bar"
-version = "0.1.0"
+version = "0.2.0"
 description = "Barra flutuante para trocar de projeto e ver o status git"
 authors = ["Alan Martins"]
 edition = "2021"
@@ -32,6 +32,8 @@ chrono = "0.4.45"
 tauri-plugin-opener = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+semver = "1"
 
 
 [target.'cfg(windows)'.dependencies]

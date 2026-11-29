@@ -143,6 +143,23 @@
   color: #f2f2f2;
 }
 
+/* Atualização pronta: ponto sobre a engrenagem */
+.hp__btn--update {
+  position: relative;
+  color: #f2f2f2;
+}
+
+.hp__btn--update::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 .hp__open {
   color: #c9cdd6;
 }

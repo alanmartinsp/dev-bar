@@ -40,6 +40,7 @@ Uma barra flutuante para Windows que reúne seus repositórios git: o estado de 
 - **Suas ferramentas.** VS Code, VS Code Insiders, Cursor, Windsurf ou outro programa; Git Bash, PowerShell, PowerShell 7 ou cmd no Windows Terminal.
 - **Página do repositório.** Abre GitHub, Bitbucket, Azure DevOps e outros serviços, com link ajustável por repositório.
 - **Comandos ao abrir.** Cada projeto pode rodar seus próprios comandos no terminal quando você troca para ele.
+- **Atualização automática.** Baixa a versão nova em segundo plano, mostra o que mudou e só instala quando você pede.
 - **Discreta.** Fica em qualquer ponto das quatro bordas do monitor principal, some quando não é usada e não aparece sobre apps em tela cheia.
 
 ## Capturas de tela
@@ -73,7 +74,11 @@ Uma barra flutuante para Windows que reúne seus repositórios git: o estado de 
 
 O dev-bar passa a iniciar com o Windows e fica na bandeja do sistema. Você pode desligar o início automático em **Configurações → Sistema**.
 
-Para atualizar, saia do dev-bar pela bandeja e execute o instalador novo. Os repositórios e as configurações são mantidos.
+### Atualizações
+
+A partir da versão 0.2.0, o dev-bar procura uma versão nova ao abrir e uma vez por dia, e a baixa em segundo plano. Quando ela está pronta, a engrenagem da barra ganha um ponto e a janela mostra o que mudou. **Nada reinicia sozinho**: a troca acontece quando você clica em **Reiniciar e atualizar**.
+
+Em **Configurações → Sistema** você pode procurar na hora ou desligar a procura automática. Quem usa a 0.1.0 ou uma beta precisa instalar a versão nova à mão uma última vez; saia do dev-bar pela bandeja antes. Os repositórios e as configurações são mantidos.
 
 ## Primeiros passos
 
@@ -124,7 +129,8 @@ O estado é calculado em relação à branch padrão de cada repositório. Quand
 
 - **Seus arquivos.** Sincronizar e o fetch automático nunca descartam alterações. Se um pull não for seguro, o dev-bar explica o motivo e não mexe no repositório.
 - **Seus dados ficam na sua máquina.** O cadastro é um banco SQLite em `%APPDATA%\dev-bar\dev-bar.db`.
-- **Sem telemetria.** O dev-bar não envia dados de uso. Ele acessa a rede pelo `git`, para falar com os seus remotos, e o navegador só abre quando você pede.
+- **Sem telemetria.** O dev-bar não envia dados de uso. Ele acessa a rede pelo `git`, para falar com os seus remotos, e o GitHub, para procurar atualizações. O navegador só abre quando você pede.
+- **Atualizações assinadas.** O app só instala pacotes assinados com a chave deste projeto.
 - **Suas credenciais.** A autenticação é a do `git` já configurado na sua máquina; o dev-bar não pede nem guarda senhas.
 - **Comandos ao abrir** rodam com as suas permissões. Cadastre apenas comandos em que confia.
 - **Remover um repositório** apaga só o cadastro, nunca a pasta.
@@ -219,6 +225,12 @@ cargo test -- --ignored tela_cheia_agora --nocapture # detecção de tela cheia
 
 </details>
 
+### Publicar uma versão
+
+1. `node scripts/release.mjs set-version <x.y.z>` muda a versão em todos os arquivos.
+2. Escreva as notas em `release-notes/<x.y.z>.md`. Sem elas, a publicação falha.
+3. Com a mudança na `main`, rode o workflow **Release** no GitHub Actions. Ele testa, gera o instalador, assina e publica.
+
 ### Estrutura
 
 ```text
@@ -236,6 +248,7 @@ src-tauri/src/        Núcleo em Rust
 ├── shortcuts.rs      Atalhos globais
 ├── switcher/         Editor, terminal e Explorador de Arquivos
 ├── tray.rs           Bandeja do sistema
+├── updates.rs        Atualização automática
 └── window.rs         Janela da barra: posição, arraste e visibilidade
 ```
 

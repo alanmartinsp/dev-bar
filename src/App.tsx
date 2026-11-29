@@ -9,6 +9,7 @@ import { Switching } from "./components/Switching";
 import { Notification } from "./components/Notification";
 import { useIslandSize } from "./hooks/useIslandSize";
 import { useHealth } from "./hooks/useHealth";
+import { useUpdate } from "./hooks/useUpdate";
 import { useSyncProgress } from "./hooks/useSyncProgress";
 import type { HealthCategory } from "./health";
 import {
@@ -32,6 +33,7 @@ function App() {
   const [switcherFilter, setSwitcherFilter] = useState<HealthCategory | null>(null);
   const health = useHealth();
   const sync = useSyncProgress();
+  const update = useUpdate();
   const { settings } = useSettings();
   const switcherKey = displayShortcut(settings["shortcut.open_switcher"]);
   const anchor = parseAnchor(settings["island.position"]);
@@ -81,6 +83,7 @@ function App() {
         sync={sync}
         shortcutError={shortcutError}
         switcherKey={switcherKey}
+        updateVersion={update?.phase === "ready" ? update.version : null}
         onOpen={(filter) => {
           setSwitcherFilter(filter);
           setIslandMode("switcher");

@@ -103,6 +103,12 @@ pub struct SyncState {
     running: AtomicBool,
 }
 
+impl SyncState {
+    pub fn is_running(&self) -> bool {
+        self.running.load(Ordering::SeqCst)
+    }
+}
+
 /// Busca um repo e, se houver o que trazer e for seguro, faz fast-forward.
 fn sync_one(app: &AppHandle, repo: &Repo) -> SyncOutcome {
     let fetched = monitor::refresh(app, repo, true);

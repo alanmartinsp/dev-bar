@@ -67,6 +67,19 @@ export type SyncSummary = {
   items: { repo_id: number; name: string; outcome: SyncOutcome }[];
 };
 
+export type UpdatePhase =
+  "idle" | "checking" | "downloading" | "up_to_date" | "ready" | "error" | "unsupported";
+
+export type UpdateStatus = {
+  phase: UpdatePhase;
+  /** Versão instalada. */
+  current: string;
+  version: string | null;
+  /** O que mudou desde a instalada, da mais nova para a mais antiga. */
+  notes: { version: string; text: string }[];
+  error: string | null;
+};
+
 export type SyncProgress = { done: number; total: number };
 
 /** Editor ou terminal conhecido; `path` é `null` quando não está instalado. */
@@ -79,6 +92,7 @@ export type AppsInfo = {
   windows_terminal: boolean;
 };
 
+export const UPDATE_STATUS = "update-status";
 export const SYNC_PROGRESS = "sync-progress";
 export const SYNC_DONE = "sync-done";
 export const STATUS_CHANGED = "repo-status-changed";
@@ -117,6 +131,10 @@ export const api = {
     invoke<void>("set_repo_commands", { id, commands }),
   listApps: () => invoke<AppsInfo>("list_apps"),
   pickProgram: () => invoke<string | null>("pick_program"),
+  updateStatus: () => invoke<UpdateStatus>("update_status"),
+  checkUpdates: () => invoke<UpdateStatus>("check_updates"),
+  /** Fecha o app, instala e abre a versão nova; só volta se falhar. */
+  installUpdate: () => invoke<void>("install_update"),
   getAutostart: () => invoke<boolean>("get_autostart"),
   setAutostart: (enabled: boolean) => invoke<void>("set_autostart", { enabled }),
 };

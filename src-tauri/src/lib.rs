@@ -15,6 +15,7 @@ mod project;
 mod shortcuts;
 mod switcher;
 mod tray;
+mod updates;
 mod window;
 
 use tauri::Manager;
@@ -35,6 +36,7 @@ pub fn run() {
         .plugin(shortcuts::plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
@@ -46,6 +48,7 @@ pub fn run() {
             window::setup(app.handle())?;
             shortcuts::setup(app.handle());
             tray::setup(app.handle())?;
+            updates::setup(app.handle());
             manager::open_on_first_run(app.handle());
             Ok(())
         })
@@ -87,6 +90,9 @@ pub fn run() {
             monitor::preview_cron,
             project::current_project,
             project::switcher_data,
+            updates::update_status,
+            updates::check_updates,
+            updates::install_update,
             tray::get_autostart,
             tray::set_autostart,
             diagnostics::frontend_log,

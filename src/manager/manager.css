@@ -520,6 +520,71 @@ code {
   align-self: flex-start;
 }
 
+/* ── Atualização ────────────────────────────────────── */
+
+.update {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: 10px;
+  margin: 12px 20px;
+  padding: 12px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: #151c2c;
+}
+
+.update__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.update__head svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.update__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.update__notes {
+  max-height: 220px;
+  overflow-y: auto;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.update__notes summary {
+  width: max-content;
+  cursor: pointer;
+}
+
+.update__notes h3 {
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.update__notes p {
+  margin-top: 6px;
+}
+
+.update__heading {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.update__item {
+  display: list-item;
+  margin-left: 20px;
+  list-style: disc;
+}
+
 /* ── Avatar e estado ────────────────────────────────── */
 
 .avatar {

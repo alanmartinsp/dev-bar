@@ -11,12 +11,14 @@ import {
   type Repo,
 } from "../api";
 import { lastFetch, useStatuses } from "../hooks/useStatuses";
+import { useUpdate } from "../hooks/useUpdate";
 import { useSyncProgress } from "../hooks/useSyncProgress";
 import { timeAgo } from "../statusText";
 import { AddRepo } from "./AddRepo";
 import { RepoDetail } from "./RepoDetail";
 import { RepoList } from "./RepoList";
 import { SettingsPanel } from "./SettingsPanel";
+import { UpdateNotice } from "./UpdateNotice";
 import "./manager.css";
 
 type Tab = "repos" | "settings";
@@ -35,6 +37,7 @@ export default function ManagerApp() {
   const [dragging, setDragging] = useState(false);
   const statusList = useStatuses();
   const sync = useSyncProgress();
+  const update = useUpdate();
 
   const statuses = useMemo(() => new Map(statusList.map((s) => [s.repo_id, s])), [statusList]);
   const fetchedAt = lastFetch(statusList);
@@ -105,7 +108,7 @@ export default function ManagerApp() {
 
   let body;
   if (tab === "settings") {
-    body = <SettingsPanel />;
+    body = <SettingsPanel update={update} />;
   } else if (adding) {
     body = (
       <AddRepo
@@ -205,6 +208,8 @@ export default function ManagerApp() {
           </span>
         )}
       </header>
+
+      {update && <UpdateNotice status={update} />}
 
       {error && (
         <p className="banner banner--error banner--top" role="alert">

@@ -64,6 +64,8 @@ type HealthPillProps = {
   sync: SyncProgress | null;
   shortcutError: string | null;
   switcherKey: string;
+  /** Versão baixada e pronta para instalar, se houver. */
+  updateVersion: string | null;
   /** Abre o trocador, filtrado no grupo clicado (ou sem filtro). */
   onOpen: (filter: HealthCategory | null) => void;
   onSync: () => void;
@@ -91,6 +93,7 @@ export function HealthPill({
   sync,
   shortcutError,
   switcherKey,
+  updateVersion,
   onOpen,
   onSync,
   onAddRepo,
@@ -190,9 +193,13 @@ export function HealthPill({
 
       <button
         type="button"
-        className="hp__btn"
-        aria-label="Abrir o dev-bar (repositórios e configurações)"
-        title="Abrir o dev-bar"
+        className={`hp__btn ${updateVersion ? "hp__btn--update" : ""}`}
+        aria-label={
+          updateVersion
+            ? `Abrir o dev-bar: atualização ${updateVersion} pronta`
+            : "Abrir o dev-bar (repositórios e configurações)"
+        }
+        title={updateVersion ? `Atualização ${updateVersion} pronta` : "Abrir o dev-bar"}
         onClick={(e) => {
           e.stopPropagation();
           onSettings();

@@ -25,3 +25,6 @@ dist-ssr
 
 # Documentação local (PRD e tarefas) fora do repositório
 docs/
+
+# Capturas temporárias de teste
+.playwright-mcp/

@@ -188,6 +188,9 @@ fn validate_setting(key: &str, value: &str) -> Result<(), String> {
         k if k == window::PILL_HIDDEN_KEY && value != "true" && value != "false" => {
             Err("pill.hidden deve ser true ou false".into())
         }
+        crate::updates::AUTO_KEY if value != "true" && value != "false" => {
+            Err("update.auto deve ser true ou false".into())
+        }
         _ => Ok(()),
     }
 }
@@ -214,5 +217,7 @@ mod tests {
         assert!(validate_setting("island.offset", "2").is_err());
         assert!(validate_setting("island.hover_delay", "300").is_ok());
         assert!(validate_setting("island.hover_delay", "-1").is_err());
+        assert!(validate_setting("update.auto", "false").is_ok());
+        assert!(validate_setting("update.auto", "talvez").is_err());
     }
 }
