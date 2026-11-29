@@ -138,8 +138,8 @@ pub fn set_setting(
 ) -> Result<(), String> {
     validate_setting(&key, &value)?;
     with_db(&db, |c| store::set_setting(c, &key, &value))?;
-    // Trocar a borda nas configurações volta a ilha para o centro dela: o
-    // ponto antigo (de um arraste) deixaria a ilha num lugar difícil de achar.
+    // Trocar a borda nas configurações volta a barra para o centro dela: o
+    // ponto antigo (de um arraste) deixaria a barra num lugar difícil de achar.
     if key == window::POSITION_KEY {
         with_db(&db, |c| store::set_setting(c, window::OFFSET_KEY, "0.5"))?;
         let _ = app.emit(SETTINGS_CHANGED, window::OFFSET_KEY);
@@ -177,7 +177,7 @@ fn validate_setting(key: &str, value: &str) -> Result<(), String> {
             crate::apps::validate(k, value)
         }
         k if k == window::POSITION_KEY && window::Anchor::parse(value).is_none() => {
-            Err("a borda da ilha deve ser top, right, bottom ou left".into())
+            Err("a borda da barra deve ser top, right, bottom ou left".into())
         }
         k if k == window::OFFSET_KEY && window::parse_offset(value).is_none() => {
             Err("o ponto da borda deve ser um número de 0 a 1".into())

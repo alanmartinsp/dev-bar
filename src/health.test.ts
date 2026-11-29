@@ -15,7 +15,7 @@ const status = (repo_id: number, extra: Partial<StoredStatus> = {}): StoredStatu
 });
 
 describe("categoryOf", () => {
-  it("separa os grupos da pílula", () => {
+  it("separa os grupos da barra", () => {
     expect(categoryOf(status(1))).toBe("ok");
     expect(categoryOf(status(1, { state: "atras", behind: 3 }))).toBe("atras");
     expect(categoryOf(status(1, { state: "alterado", dirty_files: 2 }))).toBe("alterado");

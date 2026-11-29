@@ -10,10 +10,10 @@ window.addEventListener("unhandledrejection", (e) => report(`promise: ${String(e
 
 /**
  * O mesmo bundle serve as duas janelas. Cada tela é carregada sob demanda,
- * para que o CSS transparente da ilha não vaze para a janela de cadastro.
+ * para que o CSS transparente da barra não vaze para a janela de cadastro.
  */
-// Altura útil da tela: a ilha usa para nunca passar da borda (o 100vh da
-// janela da ilha é o tamanho do próprio conteúdo, não o da tela).
+// Altura útil da tela: a barra usa para nunca passar da borda (o 100vh da
+// janela da barra é o tamanho do próprio conteúdo, não o da tela).
 document.documentElement.style.setProperty("--screen-h", `${window.screen.availHeight}px`);
 
 const view = new URLSearchParams(window.location.search).get("view");

@@ -1,4 +1,4 @@
-//! Ações git disparadas pela ilha (marco 4): Pull no projeto atual (T24) e
+//! Ações git disparadas pela barra (marco 4): Pull no projeto atual (T24) e
 //! "Sincronizar todos" (T25).
 
 use std::path::PathBuf;

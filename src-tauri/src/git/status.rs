@@ -1,7 +1,7 @@
 //! Cálculo do status de um repo (T13), sem fazer fetch.
 //!
 //! O status é sempre comparado com `origin/<branch padrão>`, mesmo quando o
-//! repo está em outra branch. Só um status aparece na pílula, pela prioridade
+//! repo está em outra branch. Só um status aparece na barra, pela prioridade
 //! conflito > rebase > alterado > atrás > em dia.
 
 use std::path::Path;

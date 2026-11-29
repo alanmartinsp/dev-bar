@@ -4,14 +4,14 @@ import type { StoredStatus } from "./api";
 export type Tone = "ok" | "warn" | "info" | "busy" | "danger" | "muted";
 
 export type StatusText = {
-  /** Texto curto da pílula (`✓ em dia`, `↓12`, `⚠ conflito`). */
+  /** Texto curto da barra (`✓ em dia`, `↓12`, `⚠ conflito`). */
   short: string;
-  /** Texto por extenso da ilha expandida. */
+  /** Texto por extenso da barra expandida. */
   long: string;
   tone: Tone;
 };
 
-/** Resume um erro do núcleo em poucas palavras para a pílula. */
+/** Resume um erro do núcleo em poucas palavras para a barra. */
 function shortError(error: string): string {
   if (error.includes("não existe mais")) return "pasta não encontrada";
   if (error.includes("fetch falhou")) return "remoto inacessível";

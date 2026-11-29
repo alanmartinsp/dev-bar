@@ -14,7 +14,7 @@ const BEHIND_CLOSE_MS = 6000;
 
 /**
  * Estado "Trocando" (T22): o que foi feito na troca de projeto.
- * Volta sozinho para a pílula se tudo deu certo; com erro, fica até um clique.
+ * Volta sozinho para a barra recolhida se tudo deu certo; com erro, fica até um clique.
  * Repo atrás da branch padrão ganha um aviso em destaque (T23), com o pull ali
  * mesmo quando ele é seguro.
  */

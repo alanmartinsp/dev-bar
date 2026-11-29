@@ -32,7 +32,7 @@ import { CATEGORY_LABEL, categoryOf, type HealthCategory } from "../health";
 import "./switcher.css";
 
 type SwitcherProps = {
-  /** Filtro inicial (clique num número da pílula de saúde). */
+  /** Filtro inicial (clique num número da barra de saúde). */
   initialFilter?: HealthCategory | null;
   onClose: () => void;
   onSwitched: (report: SwitchReport) => void;
@@ -43,7 +43,7 @@ const MAX_RESULTS = 8;
 
 type Section = { key: string; title: string; icon: LucideIcon; items: Project[] };
 
-/** Ícone de cada filtro por estado (mesma ordem da pílula de saúde). */
+/** Ícone de cada filtro por estado (mesma ordem da barra de saúde). */
 const FILTER_ICONS: Record<HealthCategory, LucideIcon> = {
   ok: Check,
   atras: ArrowDown,

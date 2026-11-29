@@ -1,7 +1,7 @@
 //! Acompanhamento do status dos repos (T14 e T15).
 //!
 //! - Guarda em memória o último status de cada repo, carregado do banco na
-//!   inicialização, para a ilha abrir já com dados.
+//!   inicialização, para a barra abrir já com dados.
 //! - Roda `git fetch` em todos os repos segundo a agenda cron de `settings`,
 //!   com no máximo `fetch.max_parallel` repos ao mesmo tempo.
 //! - Grava cada resultado em `repo_status` e emite `repo-status-changed`

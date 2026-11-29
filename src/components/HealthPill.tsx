@@ -31,7 +31,7 @@ const OPEN_ICON: Record<Anchor, LucideIcon> = {
 const DRAG_THRESHOLD = 4;
 
 /**
- * Arrastar a pílula: passado o limite com o botão pressionado, o núcleo
+ * Arrastar a barra: passado o limite com o botão pressionado, o núcleo
  * entrega a janela ao Windows. O clique que encerra o arraste é ignorado.
  */
 function useDrag() {
@@ -80,10 +80,10 @@ const ITEMS: { category: HealthCategory; icon: LucideIcon; tone: string }[] = [
 ];
 
 /**
- * Pílula de saúde (protótipo B): resume todos os repos. Cada número abre o
+ * Barra de saúde (protótipo B): resume todos os repos. Cada número abre o
  * trocador filtrado; o botão de sincronizar roda o "Sincronizar todos".
  * Horizontal no topo e na base da tela, vertical nas laterais. Arrastar a
- * pílula a leva para outro ponto de qualquer borda.
+ * barra a leva para outro ponto de qualquer borda.
  */
 export function HealthPill({
   health,

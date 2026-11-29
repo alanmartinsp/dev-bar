@@ -1,7 +1,7 @@
 [package]
 name = "dev-bar"
 version = "0.1.0"
-description = "Ilha dinâmica para trocar de projeto e ver o status git"
+description = "Barra flutuante para trocar de projeto e ver o status git"
 authors = ["Alan Martins"]
 edition = "2021"
 

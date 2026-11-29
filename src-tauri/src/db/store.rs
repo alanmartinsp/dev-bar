@@ -394,7 +394,7 @@ pub fn record_switch(conn: &Connection, repo_id: i64) -> Result<()> {
     Ok(())
 }
 
-/// Projeto atual: o último repo aberto pela ilha.
+/// Projeto atual: o último repo aberto pela barra.
 pub fn current_repo_id(conn: &Connection) -> Result<Option<i64>> {
     Ok(conn
         .query_row(

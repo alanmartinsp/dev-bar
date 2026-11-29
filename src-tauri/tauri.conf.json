@@ -45,7 +45,7 @@
       "icons/icon.ico"
     ],
     "publisher": "Alan Martins",
-    "shortDescription": "Ilha dinâmica para trocar de projeto e ver o status git",
+    "shortDescription": "Barra flutuante para trocar de projeto e ver o status git",
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper",

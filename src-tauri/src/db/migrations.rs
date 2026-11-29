@@ -66,7 +66,7 @@ const MIGRATIONS: &[&str] = &[
         ('fetch.max_parallel',     '4'),
         ('terminal.default',       'windows-terminal');
     "#,
-    // 2: posição da ilha (topo ou borda direita).
+    // 2: posição da barra (topo ou borda direita).
     r#"
     INSERT OR IGNORE INTO settings (key, value) VALUES ('island.position', 'top');
     "#,
@@ -74,13 +74,13 @@ const MIGRATIONS: &[&str] = &[
     r#"
     INSERT OR IGNORE INTO settings (key, value) VALUES ('editor.default', 'vscode');
     "#,
-    // 4: ponto da borda da ilha e atraso para mostrar a pílula.
+    // 4: ponto da borda da barra e atraso para mostrar a barra.
     r#"
     INSERT OR IGNORE INTO settings (key, value) VALUES
         ('island.offset',      '0.5'),
         ('island.hover_delay', '300');
     "#,
-    // 5: atalho para mostrar a pílula sem o mouse.
+    // 5: atalho para mostrar a barra sem o mouse.
     r#"
     INSERT OR IGNORE INTO settings (key, value) VALUES ('shortcut.show_pill', 'Ctrl+Alt+K');
     "#,

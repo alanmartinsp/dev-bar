@@ -1,10 +1,10 @@
-//! Janela e atalho: janela da ilha sempre no topo e atalhos globais.
+//! Janela e atalho: janela da barra sempre no topo e atalhos globais.
 //!
-//! A pílula fica escondida e só aparece quando o cursor para sobre a área
+//! A barra fica escondida e só aparece quando o cursor para sobre a área
 //! dela na borda da tela. Escondida, a janela não bloqueia nenhum clique.
 //!
-//! A ilha fica em qualquer ponto de uma das quatro bordas do monitor
-//! principal (`island.position` e `island.offset`). A pílula pode ser
+//! A barra fica em qualquer ponto de uma das quatro bordas do monitor
+//! principal (`island.position` e `island.offset`). A barra pode ser
 //! arrastada: ao soltar, ela vai para a borda mais próxima.
 
 use std::sync::Mutex;
@@ -15,37 +15,37 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Webview
 
 use crate::db::{store, Db};
 
-/// Rótulo da janela da ilha (definido em `tauri.conf.json`).
+/// Rótulo da janela da barra (definido em `tauri.conf.json`).
 pub const MAIN: &str = "main";
 
-/// Evento emitido sempre que o modo da ilha muda.
+/// Evento emitido sempre que o modo da barra muda.
 pub const MODE_EVENT: &str = "island-mode";
 
-/// Distância, em pixels lógicos, entre a borda da área de trabalho e a ilha.
+/// Distância, em pixels lógicos, entre a borda da área de trabalho e a barra.
 const EDGE_MARGIN: f64 = 8.0;
 
-/// Tamanho da ilha em pixels lógicos (independente da escala de DPI).
+/// Tamanho da barra em pixels lógicos (independente da escala de DPI).
 #[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
 pub struct IslandSize {
     pub width: f64,
     pub height: f64,
 }
 
-/// Tamanho da pílula em repouso.
+/// Tamanho da barra em repouso.
 pub const PILL_SIZE: IslandSize = IslandSize {
     width: 420.0,
     height: 44.0,
 };
 
-/// Modo da ilha controlado pelo núcleo. A pílula é o repouso; os outros
-/// modos mantêm a ilha visível independentemente do cursor.
+/// Modo da barra controlado pelo núcleo. Recolhida (`pill`) é o repouso; os outros
+/// modos mantêm a barra visível independentemente do cursor.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
     #[default]
     Pill,
     /// Trocador de projetos, com as ações de cada repo (atalho global ou
-    /// clique na pílula).
+    /// clique na barra).
     Switcher,
     /// Resultado de uma troca de projeto.
     Switching,
@@ -54,25 +54,25 @@ pub enum Mode {
 }
 
 impl Mode {
-    /// Modo que recebe teclado e fecha quando a ilha perde o foco.
+    /// Modo que recebe teclado e fecha quando a barra perde o foco.
     fn interactive(self) -> bool {
         matches!(self, Mode::Switcher)
     }
 }
 
-/// Intervalo de leitura da posição do cursor para mostrar a pílula.
+/// Intervalo de leitura da posição do cursor para mostrar a barra.
 const HOVER_POLL: Duration = Duration::from_millis(100);
 
-/// Intervalo de leitura do botão do mouse enquanto a pílula é arrastada.
+/// Intervalo de leitura do botão do mouse enquanto a barra é arrastada.
 const DRAG_POLL: Duration = Duration::from_millis(30);
 
-/// Tempo com o cursor fora da área antes de esconder a pílula.
+/// Tempo com o cursor fora da área antes de esconder a barra.
 const HIDE_DELAY: Duration = Duration::from_millis(400);
 
-/// Tempo padrão com o cursor parado na área antes de mostrar a pílula.
+/// Tempo padrão com o cursor parado na área antes de mostrar a barra.
 const DEFAULT_SHOW_DELAY: Duration = Duration::from_millis(300);
 
-/// Quanto tempo a pílula fica à mostra pelo atalho "Mostrar a pílula" (com o
+/// Quanto tempo a barra fica à mostra pelo atalho "Mostrar a barra" (com o
 /// cursor sobre ela, continua à mostra como no hover).
 const PEEK_DURATION: Duration = Duration::from_secs(3);
 
@@ -100,31 +100,31 @@ pub struct IslandState(Mutex<Inner>);
 
 #[derive(Default)]
 struct Inner {
-    /// HWND da ilha como inteiro (para uso fora da thread principal).
+    /// HWND da barra como inteiro (para uso fora da thread principal).
     hwnd: isize,
     /// Se a janela está visível agora.
     visible: bool,
-    /// Área que mostra a pílula quando o cursor passa sobre ela.
+    /// Área que mostra a barra quando o cursor passa sobre ela.
     hover_zone: Option<Rect>,
     /// Borda e ponto da borda (`island.position` e `island.offset`).
     placement: Placement,
     /// Tempo com o cursor na área antes de mostrar (`island.hover_delay`).
     show_delay: Duration,
-    /// A pílula está sendo arrastada (o Windows move a janela).
+    /// A barra está sendo arrastada (o Windows move a janela).
     dragging: bool,
-    /// Pílula mostrada pelo atalho até este instante.
+    /// Barra mostrada pelo atalho até este instante.
     peek_until: Option<Instant>,
     mode: Mode,
     /// Última janela de outro app em primeiro plano (HWND como inteiro), para
-    /// devolver o foco quando a ilha fecha com `Esc`.
+    /// devolver o foco quando a barra fecha com `Esc`.
     previous_foreground: Option<isize>,
-    /// Erro ao registrar o atalho global, mostrado na pílula.
+    /// Erro ao registrar o atalho global, mostrado na barra.
     shortcut_error: Option<String>,
-    /// Pílula desligada pelo atalho (T29): o hover não a mostra.
+    /// Barra desligada pelo atalho (T29): o hover não a mostra.
     pill_hidden: bool,
 }
 
-/// Registra (ou limpa) o erro do atalho do trocador, mostrado na pílula.
+/// Registra (ou limpa) o erro do atalho do trocador, mostrado na barra.
 pub fn set_shortcut_error(app: &AppHandle, error: Option<String>) {
     if let Some(state) = app.try_state::<IslandState>() {
         state.0.lock().unwrap().shortcut_error = error.clone();
@@ -137,8 +137,8 @@ pub fn set_shortcut_error(app: &AppHandle, error: Option<String>) {
 /// Evento com o erro atual do atalho do trocador (`null` quando resolvido).
 pub const SHORTCUT_ERROR_EVENT: &str = "shortcut-error";
 
-/// Prepara a janela da ilha: tira do `Alt+Tab`, posiciona no topo do monitor
-/// principal e passa a mostrar a pílula só quando o cursor estiver sobre a
+/// Prepara a janela da barra: tira do `Alt+Tab`, posiciona no topo do monitor
+/// principal e passa a mostrar a barra só quando o cursor estiver sobre a
 /// área dela. Os atalhos globais ficam no módulo `shortcuts`.
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let win = main_window(app)?;
@@ -159,7 +159,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let handle = app.clone();
     win.on_window_event(move |event| match event {
         tauri::WindowEvent::Focused(false) => {
-            // Clique fora do trocador: volta para a pílula sem
+            // Clique fora do trocador: volta para a barra recolhida sem
             // mexer no foco, que já foi para onde o usuário clicou.
             let mode = handle.state::<IslandState>().0.lock().unwrap().mode;
             if mode.interactive() {
@@ -167,7 +167,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             }
         }
         tauri::WindowEvent::CloseRequested { api, .. } => {
-            // A ilha não fecha com Alt+F4: só "Sair", na bandeja, encerra o app.
+            // A barra não fecha com Alt+F4: só "Sair", na bandeja, encerra o app.
             api.prevent_close();
             set_mode(&handle, Mode::Pill, true);
         }
@@ -181,8 +181,8 @@ pub fn main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .ok_or_else(|| tauri::Error::WindowNotFound)
 }
 
-/// Acompanha o cursor e mostra ou esconde a pílula conforme ele entra ou sai
-/// da área dela. Fora do modo pílula, a ilha fica sempre visível.
+/// Acompanha o cursor e mostra ou esconde a barra conforme ele entra ou sai
+/// da área dela. Fora do modo recolhido, a barra fica sempre visível.
 fn spawn_hover_watch(app: AppHandle) {
     std::thread::spawn(move || {
         let mut outside_since: Option<Instant> = None;
@@ -228,13 +228,13 @@ fn spawn_hover_watch(app: AppHandle) {
                     (Some(zone), Some(pos)) => zone.contains(pos),
                     _ => false,
                 };
-            // Tela cheia (T30) só é consultada quando a pílula apareceria ou já
+            // Tela cheia (T30) só é consultada quando a barra apareceria ou já
             // está visível: sem custo enquanto o cursor está longe do topo.
             let fullscreen = (inside || inner.visible) && platform::fullscreen_active();
             if inside && !fullscreen {
                 outside_since = None;
                 // Só aparece com o cursor parado na área: passar por ela a
-                // caminho de outra coisa (abas do navegador) não abre a pílula.
+                // caminho de outra coisa (abas do navegador) não abre a barra.
                 let since = *inside_since.get_or_insert_with(Instant::now);
                 if !inner.visible && since.elapsed() >= inner.show_delay {
                     platform::show_no_activate(inner.hwnd);
@@ -259,11 +259,11 @@ fn spawn_hover_watch(app: AppHandle) {
     });
 }
 
-/// Muda o modo da ilha e avisa a interface.
+/// Muda o modo da barra e avisa a interface.
 ///
-/// - Fora do modo pílula a ilha fica visível; o trocador também
+/// - Fora do modo recolhido a barra fica visível; o trocador também
 ///   recebem o foco do teclado.
-/// - Voltando para a pílula com `restore_focus`, o foco volta para a janela
+/// - Voltando para a barra recolhida com `restore_focus`, o foco volta para a janela
 ///   que estava ativa antes (é o caso do `Esc`).
 pub fn set_mode(app: &AppHandle, mode: Mode, restore_focus: bool) {
     let (hwnd, previous) = {
@@ -281,10 +281,10 @@ pub fn set_mode(app: &AppHandle, mode: Mode, restore_focus: bool) {
     }
     if mode.interactive() {
         // O atalho global (ou o clique) torna o dev-bar o processo em primeiro
-        // plano, o que permite ao Windows aceitar a ativação da ilha.
+        // plano, o que permite ao Windows aceitar a ativação da barra.
         if let Ok(win) = main_window(app) {
             if let Err(e) = platform::activate(&win) {
-                log::error!("falha ao ativar a ilha: {e}");
+                log::error!("falha ao ativar a barra: {e}");
             }
         }
     } else if mode == Mode::Pill && restore_focus {
@@ -294,7 +294,7 @@ pub fn set_mode(app: &AppHandle, mode: Mode, restore_focus: bool) {
     }
 }
 
-/// Chave em `settings` que lembra se a pílula está desligada.
+/// Chave em `settings` que lembra se a barra está desligada.
 pub const PILL_HIDDEN_KEY: &str = "pill.hidden";
 
 fn setting_is_true(app: &AppHandle, key: &str) -> bool {
@@ -305,7 +305,7 @@ fn setting_is_true(app: &AppHandle, key: &str) -> bool {
         .is_some_and(|v| v == "true")
 }
 
-/// Liga ou desliga a pílula (atalho `Ctrl+Alt+H` e menu da bandeja). Desligada,
+/// Liga ou desliga a barra (atalho `Ctrl+Alt+H` e menu da bandeja). Desligada,
 /// ela não aparece com o cursor; o atalho do trocador continua funcionando.
 pub fn toggle_pill(app: &AppHandle) {
     let hidden = !app.state::<IslandState>().0.lock().unwrap().pill_hidden;
@@ -320,7 +320,7 @@ pub fn toggle_pill(app: &AppHandle) {
     let _ = app.emit(crate::db::commands::SETTINGS_CHANGED, PILL_HIDDEN_KEY);
 }
 
-/// Aplica o estado da pílula já gravado em `settings` (atalho, bandeja ou
+/// Aplica o estado da barra já gravado em `settings` (atalho, bandeja ou
 /// tela de configurações).
 pub fn apply_pill_hidden(app: &AppHandle, hidden: bool) {
     {
@@ -335,8 +335,8 @@ pub fn apply_pill_hidden(app: &AppHandle, hidden: bool) {
     let _ = app.emit(PILL_HIDDEN_EVENT, hidden);
 }
 
-/// Atalho "Mostrar a pílula": mostra a pílula como se o cursor estivesse na
-/// área dela, por alguns segundos. Funciona também com a pílula desligada.
+/// Atalho "Mostrar a barra": mostra a barra como se o cursor estivesse na
+/// área dela, por alguns segundos. Funciona também com a barra desligada.
 /// Apertar de novo com ela à mostra esconde.
 pub fn peek_pill(app: &AppHandle) {
     let state = app.state::<IslandState>();
@@ -357,21 +357,21 @@ pub fn peek_pill(app: &AppHandle) {
     }
 }
 
-/// Evento com o novo estado da pílula (`true` = desligada).
+/// Evento com o novo estado da barra (`true` = desligada).
 pub const PILL_HIDDEN_EVENT: &str = "pill-hidden";
 
-/// Abre o trocador (atalho global ou clique na pílula).
+/// Abre o trocador (atalho global ou clique na barra).
 pub fn open_switcher(app: &AppHandle) {
     set_mode(app, Mode::Switcher, false);
 }
 
-/// Volta para a pílula sem mexer no foco (ex.: depois de uma troca, quando o
+/// Volta para a barra recolhida sem mexer no foco (ex.: depois de uma troca, quando o
 /// foco já foi para o VS Code do repo escolhido).
 pub fn back_to_pill(app: &AppHandle) {
     set_mode(app, Mode::Pill, false);
 }
 
-/// Pedido da interface para mudar de modo: `expanded` (clique na pílula),
+/// Pedido da interface para mudar de modo: `expanded` (clique na barra),
 /// `switcher` (botão "Trocar projeto") ou `pill` (fechar; com `Esc`,
 /// `restore_focus` devolve o foco à janela anterior).
 #[tauri::command]
@@ -379,7 +379,7 @@ pub fn set_island_mode(app: AppHandle, mode: Mode, restore_focus: Option<bool>) 
     set_mode(&app, mode, restore_focus.unwrap_or(false));
 }
 
-/// `Esc`: volta para a pílula e devolve o foco à janela anterior.
+/// `Esc`: volta para a barra recolhida e devolve o foco à janela anterior.
 #[tauri::command]
 pub fn close_switcher(app: AppHandle) {
     set_mode(&app, Mode::Pill, true);
@@ -401,7 +401,7 @@ pub fn island_status(state: tauri::State<'_, IslandState>) -> IslandStatus {
     }
 }
 
-/// Ajusta a janela ao tamanho do conteúdo do estado atual da ilha.
+/// Ajusta a janela ao tamanho do conteúdo do estado atual da barra.
 ///
 /// A janela tem sempre o tamanho exato do que está desenhado, então não há
 /// área transparente bloqueando cliques nas janelas de baixo (T03).
@@ -414,7 +414,7 @@ pub fn set_island_size(app: AppHandle, size: IslandSize) -> Result<(), String> {
     place(&win, size).map_err(|e| e.to_string())
 }
 
-/// Borda da tela onde a ilha fica (configuração `island.position`).
+/// Borda da tela onde a barra fica (configuração `island.position`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Anchor {
     #[default]
@@ -445,7 +445,7 @@ impl Anchor {
     }
 }
 
-/// Borda e ponto da borda onde fica o centro da ilha.
+/// Borda e ponto da borda onde fica o centro da barra.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Placement {
     pub anchor: Anchor,
@@ -463,13 +463,13 @@ impl Default for Placement {
     }
 }
 
-/// Chave em `settings` com a borda da ilha (`top`, `right`, `bottom`, `left`).
+/// Chave em `settings` com a borda da barra (`top`, `right`, `bottom`, `left`).
 pub const POSITION_KEY: &str = "island.position";
 
 /// Chave em `settings` com o ponto da borda (`0` a `1`).
 pub const OFFSET_KEY: &str = "island.offset";
 
-/// Chave em `settings` com o atraso para mostrar a pílula, em milissegundos.
+/// Chave em `settings` com o atraso para mostrar a barra, em milissegundos.
 pub const HOVER_DELAY_KEY: &str = "island.hover_delay";
 
 /// Lê o ponto da borda; recusa o que não for um número de 0 a 1.
@@ -531,7 +531,7 @@ struct Area {
     height: i32,
 }
 
-/// Área de trabalho e escala do monitor principal (a ilha vive nele).
+/// Área de trabalho e escala do monitor principal (a barra vive nele).
 fn work_area(win: &WebviewWindow) -> tauri::Result<Option<(Area, f64)>> {
     let Some(monitor) = win.primary_monitor()?.or(win.current_monitor()?) else {
         return Ok(None);
@@ -546,8 +546,8 @@ fn work_area(win: &WebviewWindow) -> tauri::Result<Option<(Area, f64)>> {
     Ok(Some((area, monitor.scale_factor())))
 }
 
-/// Redimensiona a ilha e a posiciona conforme a borda e o ponto da borda.
-/// No modo pílula, atualiza também a área de hover que a faz aparecer.
+/// Redimensiona a barra e a posiciona conforme a borda e o ponto da borda.
+/// No modo recolhido, atualiza também a área de hover que a faz aparecer.
 pub fn place(win: &WebviewWindow, size: IslandSize) -> tauri::Result<()> {
     let Some((area, scale)) = work_area(win)? else {
         return Ok(());
@@ -578,10 +578,10 @@ pub fn place(win: &WebviewWindow, size: IslandSize) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Começa a arrastar a pílula (botão do mouse pressionado sobre ela).
+/// Começa a arrastar a barra (botão do mouse pressionado sobre ela).
 ///
 /// O Windows move a janela; o acompanhamento do cursor percebe quando o botão
-/// é solto e leva a ilha para a borda mais próxima.
+/// é solto e leva a barra para a borda mais próxima.
 #[tauri::command]
 pub fn start_island_drag(app: AppHandle) -> Result<(), String> {
     let win = main_window(&app).map_err(|e| e.to_string())?;
@@ -599,7 +599,7 @@ pub fn start_island_drag(app: AppHandle) -> Result<(), String> {
     })
 }
 
-/// Fim do arraste: grava a borda mais próxima e encaixa a ilha nela.
+/// Fim do arraste: grava a borda mais próxima e encaixa a barra nela.
 fn finish_drag(app: &AppHandle) {
     let Ok(win) = main_window(app) else { return };
     let hwnd = app.state::<IslandState>().0.lock().unwrap().hwnd;
@@ -613,13 +613,13 @@ fn finish_drag(app: &AppHandle) {
         store::set_setting(c, OFFSET_KEY, &format!("{:.3}", placement.offset))
     });
     if let Err(e) = saved {
-        log::error!("falha ao gravar a posição da ilha: {e}");
+        log::error!("falha ao gravar a posição da barra: {e}");
     }
     reposition(app);
     for key in [POSITION_KEY, OFFSET_KEY] {
         let _ = app.emit(crate::db::commands::SETTINGS_CHANGED, key);
     }
-    // O arraste do Windows ativa a ilha; o foco volta para o app em uso.
+    // O arraste do Windows ativa a barra; o foco volta para o app em uso.
     let previous = app
         .state::<IslandState>()
         .0
@@ -677,14 +677,14 @@ pub fn reposition(app: &AppHandle) {
         height: size.height as f64 / scale,
     };
     if let Err(e) = place(&win, logical) {
-        log::error!("falha ao reposicionar a ilha: {e}");
+        log::error!("falha ao reposicionar a barra: {e}");
     }
 }
 
-/// Posição e tamanho físicos da ilha na área de trabalho.
+/// Posição e tamanho físicos da barra na área de trabalho.
 ///
-/// O centro da ilha fica no ponto da borda (`offset`), sem sair da tela:
-/// perto de um canto, a ilha (e o trocador, que é maior) encosta no canto.
+/// O centro da barra fica no ponto da borda (`offset`), sem sair da tela:
+/// perto de um canto, a barra (e o trocador, que é maior) encosta no canto.
 fn layout(placement: Placement, area: Area, size: IslandSize, scale: f64) -> (i32, i32, u32, u32) {
     let width = (size.width * scale).round() as u32;
     let height = (size.height * scale).round() as u32;
@@ -710,7 +710,7 @@ fn layout(placement: Placement, area: Area, size: IslandSize, scale: f64) -> (i3
     (x, y, width, height)
 }
 
-/// Área que mostra a pílula: a própria pílula mais a faixa entre ela e a
+/// Área que mostra a barra: a própria barra mais a faixa entre ela e a
 /// borda da tela. Assim basta encostar o cursor na borda.
 fn hover_zone(anchor: Anchor, area: Area, x: i32, y: i32, width: u32, height: u32) -> Rect {
     let pill = Rect {
@@ -781,7 +781,7 @@ mod platform {
     /// Mostra a janela sem ativá-la, para não tirar o foco do app em uso.
     /// Assíncrono: pode ser chamado de qualquer thread sem esperar a janela.
     pub fn show_no_activate(value: isize) {
-        // SAFETY: `value` é o HWND da ilha, válido durante toda a execução.
+        // SAFETY: `value` é o HWND da barra, válido durante toda a execução.
         unsafe {
             let _ = ShowWindowAsync(from_value(value), SW_SHOWNOACTIVATE);
         }
@@ -789,7 +789,7 @@ mod platform {
 
     /// Esconde a janela. Assíncrono, como `show_no_activate`.
     pub fn hide(value: isize) {
-        // SAFETY: `value` é o HWND da ilha, válido durante toda a execução.
+        // SAFETY: `value` é o HWND da barra, válido durante toda a execução.
         unsafe {
             let _ = ShowWindowAsync(from_value(value), SW_HIDE);
         }
@@ -821,7 +821,7 @@ mod platform {
     /// Retângulo da janela em pixels físicos da tela.
     pub fn window_rect(value: isize) -> Option<super::Rect> {
         let mut rect = RECT::default();
-        // SAFETY: `value` é o HWND da ilha; `rect` é um ponteiro válido.
+        // SAFETY: `value` é o HWND da barra; `rect` é um ponteiro válido.
         unsafe { GetWindowRect(from_value(value), &mut rect) }
             .ok()
             .map(|_| super::Rect {
@@ -889,7 +889,7 @@ mod platform {
         matches!(class.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd")
     }
 
-    /// Traz a ilha para o primeiro plano com foco de teclado.
+    /// Traz a barra para o primeiro plano com foco de teclado.
     pub fn activate(win: &WebviewWindow) -> tauri::Result<()> {
         let hwnd = win.hwnd()?;
         // SAFETY: `hwnd` é a janela válida desta aplicação.
@@ -994,16 +994,16 @@ mod tests {
     }
 
     #[test]
-    fn area_de_hover_vai_do_topo_da_tela_ate_a_base_da_pilula() {
-        // Pílula de 420x44 em 1920 px, 8 px abaixo do topo.
+    fn area_de_hover_vai_do_topo_da_tela_ate_a_base_da_barra() {
+        // Barra de 420x44 em 1920 px, 8 px abaixo do topo.
         let (x, y, w, h) = layout(TOP, FULL_HD, PILL_SIZE, 1.0);
         let zone = hover_zone(Anchor::Top, FULL_HD, x, y, w, h);
         assert!(zone.contains((960, 0)), "encostar no topo da tela mostra");
         assert!(zone.contains((x, 30)));
-        assert!(zone.contains((x + 419, 51)), "último pixel da pílula");
-        assert!(!zone.contains((x - 1, 20)), "à esquerda da pílula");
-        assert!(!zone.contains((x + 420, 20)), "à direita da pílula");
-        assert!(!zone.contains((960, 52)), "abaixo da pílula");
+        assert!(zone.contains((x + 419, 51)), "último pixel da barra");
+        assert!(!zone.contains((x - 1, 20)), "à esquerda da barra");
+        assert!(!zone.contains((x + 420, 20)), "à direita da barra");
+        assert!(!zone.contains((960, 52)), "abaixo da barra");
     }
 
     #[test]
@@ -1054,10 +1054,10 @@ mod tests {
             zone.contains((1919, 520)),
             "encostar na borda direita mostra"
         );
-        assert!(zone.contains((x, y)), "canto da pílula");
-        assert!(!zone.contains((x - 1, 520)), "à esquerda da pílula");
-        assert!(!zone.contains((1919, y - 1)), "acima da pílula");
-        assert!(!zone.contains((1919, y + 220)), "abaixo da pílula");
+        assert!(zone.contains((x, y)), "canto da barra");
+        assert!(!zone.contains((x - 1, 520)), "à esquerda da barra");
+        assert!(!zone.contains((1919, y - 1)), "acima da barra");
+        assert!(!zone.contains((1919, y + 220)), "abaixo da barra");
     }
 
     #[test]
@@ -1113,7 +1113,7 @@ mod tests {
             zone.contains((960, 1039)),
             "encostar na base da área mostra"
         );
-        assert!(!zone.contains((960, y - 1)), "acima da pílula");
+        assert!(!zone.contains((960, y - 1)), "acima da barra");
     }
 
     #[test]
@@ -1125,12 +1125,12 @@ mod tests {
         let (x, y, w, h) = layout(at, FULL_HD, VERTICAL_PILL, 1.0);
         let zone = hover_zone(Anchor::Left, FULL_HD, x, y, w, h);
         assert!(zone.contains((0, 520)));
-        assert!(!zone.contains((x + 52, 520)), "à direita da pílula");
+        assert!(!zone.contains((x + 52, 520)), "à direita da barra");
     }
 
     #[test]
     fn soltar_perto_da_borda_direita_encaixa_nela() {
-        // Pílula horizontal solta a 30 px da direita, na altura de 25%.
+        // Barra horizontal solta a 30 px da direita, na altura de 25%.
         let p = snap(FULL_HD, rect(1920 - 420 - 30, 240, 420, 44));
         assert_eq!(p.anchor, Anchor::Right);
         assert!((p.offset - 262.0 / 1040.0).abs() < 1e-9);

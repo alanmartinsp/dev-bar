@@ -76,7 +76,7 @@ pub struct SwitchReport {
 /// trocador). A exceção são repos com "Comandos ao abrir": para eles o
 /// terminal abre na pasta e roda os comandos, senão os comandos nunca rodariam.
 ///
-/// Roda enquanto a ilha está em primeiro plano (o trocador está aberto), o que
+/// Roda enquanto a barra está em primeiro plano (o trocador está aberto), o que
 /// permite ao Windows aceitar a troca de foco para o editor.
 #[tauri::command]
 pub fn switch_repo(app: AppHandle, id: i64) -> Result<SwitchReport, String> {

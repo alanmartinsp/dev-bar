@@ -28,7 +28,7 @@ function App() {
   const [shortcutError, setShortcutError] = useState<string | null>(null);
   const [lastSwitch, setLastSwitch] = useState<SwitchReport | null>(null);
   const [lastSync, setLastSync] = useState<SyncSummary | null>(null);
-  /** Filtro com que o trocador abre (clique num número da pílula). */
+  /** Filtro com que o trocador abre (clique num número da barra). */
   const [switcherFilter, setSwitcherFilter] = useState<HealthCategory | null>(null);
   const health = useHealth();
   const sync = useSyncProgress();

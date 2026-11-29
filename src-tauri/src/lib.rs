@@ -23,7 +23,7 @@ use tauri::Manager;
 pub fn run() {
     tauri::Builder::default()
         // Precisa ser o primeiro plugin: abrir o app de novo só traz a janela
-        // de cadastro, sem criar uma segunda pílula.
+        // de cadastro, sem criar uma segunda barra.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             let app = app.clone();
             tauri::async_runtime::spawn(async move {

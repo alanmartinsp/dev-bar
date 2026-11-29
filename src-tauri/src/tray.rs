@@ -19,7 +19,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let toggle = MenuItem::with_id(
         app,
         "toggle",
-        "Ligar ou desligar a pílula",
+        "Ligar ou desligar a barra",
         true,
         None::<&str>,
     )?;

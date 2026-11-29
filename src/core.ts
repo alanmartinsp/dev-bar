@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Project, StoredStatus } from "./api";
 
-/** Modo da ilha controlado pelo núcleo (evento `island-mode`). */
+/** Modo da barra controlado pelo núcleo (evento `island-mode`). */
 export type Mode = "pill" | "switcher" | "switching" | "notification";
 
 export const MODE_EVENT = "island-mode";
@@ -13,14 +13,14 @@ export type IslandStatus = {
 
 export const islandStatus = () => invoke<IslandStatus>("island_status");
 
-/** Pede ao núcleo para mudar o modo da ilha. */
+/** Pede ao núcleo para mudar o modo da barra. */
 export const setIslandMode = (mode: Mode, restoreFocus = false) =>
   invoke<void>("set_island_mode", { mode, restoreFocus });
 
-/** Começa a arrastar a pílula; ao soltar, o núcleo a encaixa na borda mais próxima. */
+/** Começa a arrastar a barra; ao soltar, o núcleo a encaixa na borda mais próxima. */
 export const startIslandDrag = () => invoke<void>("start_island_drag");
 
-/** Fecha a ilha (`Esc`) e devolve o foco à janela que estava ativa antes. */
+/** Fecha a barra (`Esc`) e devolve o foco à janela que estava ativa antes. */
 export const closeSwitcher = () => invoke<void>("close_switcher");
 
 export type SwitcherData = {

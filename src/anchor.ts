@@ -1,4 +1,4 @@
-/** Borda da tela onde a ilha fica (`island.position`). */
+/** Borda da tela onde a barra fica (`island.position`). */
 export type Anchor = "top" | "right" | "bottom" | "left";
 
 const ANCHORS: Anchor[] = ["top", "right", "bottom", "left"];
@@ -7,5 +7,5 @@ const ANCHORS: Anchor[] = ["top", "right", "bottom", "left"];
 export const parseAnchor = (value: string | undefined): Anchor =>
   ANCHORS.find((a) => a === value) ?? "top";
 
-/** Laterais deixam a pílula vertical. */
+/** Laterais deixam a barra vertical. */
 export const isVertical = (anchor: Anchor) => anchor === "left" || anchor === "right";

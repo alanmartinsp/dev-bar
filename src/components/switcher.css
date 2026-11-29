@@ -367,7 +367,7 @@
   }
 }
 
-/* Filtros por estado (clique num número da pílula de saúde) */
+/* Filtros por estado (clique num número da barra de saúde) */
 .sw__filters {
   display: flex;
   flex-wrap: wrap;

@@ -1,6 +1,6 @@
 //! Projetos: repos cadastrados com grupo e último status (T15, T19).
 //!
-//! O projeto atual é o último repo aberto pela ilha.
+//! O projeto atual é o último repo aberto pela barra.
 
 use std::collections::HashMap;
 

@@ -1,6 +1,6 @@
 import type { StoredStatus } from "./api";
 
-/** Grupos da pílula de saúde e dos filtros do trocador. */
+/** Grupos da barra de saúde e dos filtros do trocador. */
 export type HealthCategory = "ok" | "atras" | "alterado" | "problema";
 
 /** Em qual grupo um repo entra; `null` enquanto o status não foi calculado. */
@@ -20,7 +20,7 @@ export type Health = Record<HealthCategory, number> & {
   lastFetch: string | null;
 };
 
-/** Resumo de todos os repos cadastrados, para a pílula. */
+/** Resumo de todos os repos cadastrados, para a barra. */
 export function computeHealth(statuses: StoredStatus[], repoIds: number[]): Health {
   const health: Health = {
     ok: 0,

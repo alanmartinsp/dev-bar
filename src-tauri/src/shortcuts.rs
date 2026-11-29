@@ -18,7 +18,7 @@ use crate::window;
 pub enum Action {
     OpenSwitcher,
     TogglePill,
-    /// Mostra a pílula como se o cursor estivesse sobre a área dela.
+    /// Mostra a barra como se o cursor estivesse sobre a área dela.
     ShowPill,
 }
 
@@ -96,7 +96,7 @@ fn accel_for(app: &AppHandle, action: Action) -> String {
         .unwrap_or_else(|| action.default_accel().to_string())
 }
 
-/// Registra os atalhos salvos. Falha ao registrar o do trocador aparece na pílula.
+/// Registra os atalhos salvos. Falha ao registrar o do trocador aparece na barra.
 pub fn setup(app: &AppHandle) {
     app.manage(Shortcuts::default());
     for action in Action::ALL {

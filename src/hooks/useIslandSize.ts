@@ -2,11 +2,11 @@ import { useLayoutEffect, type RefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
 /**
- * Mantém a janela da ilha do tamanho exato do elemento observado.
+ * Mantém a janela da barra do tamanho exato do elemento observado.
  *
  * Os tamanhos em CSS px já são pixels lógicos; o núcleo converte para a
  * escala do monitor. Sem área transparente sobrando, os cliques ao lado da
- * ilha chegam às janelas de baixo.
+ * barra chegam às janelas de baixo.
  */
 export function useIslandSize(ref: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {

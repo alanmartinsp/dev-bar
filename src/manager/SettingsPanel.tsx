@@ -8,7 +8,7 @@ import { displayShortcut, shortcutFromEvent } from "../shortcutText";
 type ShortcutAction = "open_switcher" | "toggle_pill" | "show_pill";
 
 const SECTIONS: { id: string; label: string; icon: LucideIcon }[] = [
-  { id: "ilha", label: "Ilha", icon: AppWindow },
+  { id: "barra", label: "Barra", icon: AppWindow },
   { id: "aplicativos", label: "Aplicativos", icon: LayoutGrid },
   { id: "atalhos", label: "Atalhos", icon: Keyboard },
   { id: "fetch", label: "Busca automática", icon: RefreshCw },
@@ -85,11 +85,11 @@ export function SettingsPanel() {
       </nav>
 
       <main className="settings__main" ref={scrollRef}>
-        <Section id="ilha" title="Ilha">
+        <Section id="barra" title="Barra">
           <Row
             top
             title="Posição"
-            hint="Borda onde a pílula aparece ao encostar o mouse; o trocador abre no mesmo lugar. Você também pode arrastar a pílula para qualquer borda; escolher uma borda aqui a coloca no centro dela."
+            hint="Borda onde a barra aparece ao encostar o mouse; o trocador abre no mesmo lugar. Você também pode arrastar a barra para qualquer borda; escolher uma borda aqui a coloca no centro dela."
           >
             <PositionPicker
               current={settings["island.position"]}
@@ -98,9 +98,9 @@ export function SettingsPanel() {
           </Row>
           <OffsetRow current={settings["island.offset"]} />
           <HoverDelayRow current={settings["island.hover_delay"]} />
-          <Row title="Pílula ativa" hint="Desligada, a ilha só abre pelo atalho do trocador.">
+          <Row title="Barra ativa" hint="Desligada, a barra só abre pelos atalhos.">
             <SettingSwitch
-              label="Pílula ativa"
+              label="Barra ativa"
               checked={settings["pill.hidden"] !== "true"}
               onChange={(on) => api.setSetting("pill.hidden", on ? "false" : "true")}
             />
@@ -122,14 +122,14 @@ export function SettingsPanel() {
           />
           <ShortcutRow
             action="toggle_pill"
-            title="Ligar ou desligar a pílula"
+            title="Ligar ou desligar a barra"
             hint="Atalho global."
             current={settings["shortcut.toggle_pill"] ?? DEFAULT_SETTINGS["shortcut.toggle_pill"]}
           />
           <ShortcutRow
             action="show_pill"
-            title="Mostrar a pílula"
-            hint="Atalho global. Mostra a pílula por alguns segundos, como ao parar o mouse na borda."
+            title="Mostrar a barra"
+            hint="Atalho global. Mostra a barra por alguns segundos, como ao parar o mouse na borda."
             current={settings["shortcut.show_pill"] ?? DEFAULT_SETTINGS["shortcut.show_pill"]}
           />
           <div className="fixed-keys">
@@ -235,7 +235,7 @@ function markerStyle(edge: string, offset: number) {
 function PositionPicker({ current, offset }: { current: string; offset: number }) {
   const safeOffset = Number.isFinite(offset) ? offset : 0.5;
   return (
-    <div className="positions" role="radiogroup" aria-label="Borda da ilha">
+    <div className="positions" role="radiogroup" aria-label="Borda da barra">
       {POSITIONS.map((p) => (
         <button
           key={p.value}
@@ -605,7 +605,7 @@ function AppsRows({ settings }: { settings: Record<string, string> }) {
   );
 }
 
-/** Ponto da borda onde fica o centro da ilha (0% = início, 100% = fim). */
+/** Ponto da borda onde fica o centro da barra (0% = início, 100% = fim). */
 function OffsetRow({ current }: { current: string }) {
   const [value, setValue] = useState(Math.round(Number(current ?? "0.5") * 100));
   const [error, setError] = useState<string | null>(null);
@@ -659,16 +659,16 @@ const HOVER_DELAYS = [
   { label: "1 s", ms: "1000" },
 ];
 
-/** Quanto tempo o cursor fica parado na borda antes de a pílula aparecer. */
+/** Quanto tempo o cursor fica parado na borda antes de a barra aparecer. */
 function HoverDelayRow({ current }: { current: string }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <Row
       title="Atraso para mostrar"
-      hint="Passar pela borda rápido, a caminho de uma aba do navegador, não abre a pílula."
+      hint="Passar pela borda rápido, a caminho de uma aba do navegador, não abre a barra."
       error={error}
     >
-      <div className="presets" role="radiogroup" aria-label="Atraso para mostrar a pílula">
+      <div className="presets" role="radiogroup" aria-label="Atraso para mostrar a barra">
         {HOVER_DELAYS.map((d) => (
           <button
             key={d.ms}

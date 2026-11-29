@@ -47,7 +47,7 @@
   color: var(--muted);
 }
 
-/* A janela é transparente: só a pílula é desenhada. */
+/* A janela é transparente: só a barra é desenhada. */
 html,
 body,
 #root {

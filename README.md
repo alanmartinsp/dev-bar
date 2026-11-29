@@ -1,6 +1,6 @@
 # dev-bar
 
-Ilha dinâmica no topo da tela do Windows 11 que troca de projeto em cerca de 2 segundos e mostra se o repositório atual está em dia com a branch padrão.
+Barra flutuante na borda da tela do Windows 11 que troca de projeto em cerca de 2 segundos e mostra se o repositório atual está em dia com a branch padrão.
 
 ## Pré-requisitos para usar
 
@@ -21,16 +21,16 @@ Os dados ficam em `%APPDATA%\dev-bar\dev-bar.db`. Desinstalar não apaga esse ar
 
 | Ação | Como |
 | --- | --- |
-| Ver a saúde dos repos | Pare o mouse na borda da tela onde a pílula está (topo, direita, base ou esquerda, em qualquer ponto). O atraso para aparecer é configurável |
-| Mudar a ilha de lugar | Arraste a pílula: ao soltar, ela vai para a borda mais próxima. Ou escolha a borda e o ponto em Configurações → Ilha |
+| Ver a saúde dos repos | Pare o mouse na borda da tela onde a barra está (topo, direita, base ou esquerda, em qualquer ponto). O atraso para aparecer é configurável |
+| Mudar a barra de lugar | Arraste a barra: ao soltar, ela vai para a borda mais próxima. Ou escolha a borda e o ponto em Configurações → Barra |
 | Trocar de projeto | `Ctrl+Alt+J`, digite parte do nome ou use `1–4` para os recentes |
-| Abrir o trocador pelo mouse | Clique na pílula; clicar num número abre já filtrado (ex.: só os atrasados, com "Pull nos N") |
+| Abrir o trocador pelo mouse | Clique na barra; clicar num número abre já filtrado (ex.: só os atrasados, com "Pull nos N") |
 | Ações rápidas no trocador | Botões em cada linha: pull (`Ctrl+U`), editor (`Enter`), terminal (`Ctrl+T`), Explorador de Arquivos (`Ctrl+E`), página do repo (`Ctrl+O`) e fixar (`Ctrl+P`) |
-| Sincronizar todos | Botão na pílula ou no rodapé do trocador |
+| Sincronizar todos | Botão na barra ou no rodapé do trocador |
 | Sincronizar um repositório | Botão **Sincronizar** na página do repositório |
 | Corrigir o link da página do repo | Campo **Link da página** no repositório; por padrão segue o remoto `origin` |
-| Ligar ou desligar a pílula | `Ctrl+Alt+H` ou menu da bandeja |
-| Mostrar a pílula sem o mouse | `Ctrl+Alt+K` (configurável): aparece por alguns segundos, como ao parar o mouse na borda; apertar de novo esconde |
+| Ligar ou desligar a barra | `Ctrl+Alt+H` ou menu da bandeja |
+| Mostrar a barra sem o mouse | `Ctrl+Alt+K` (configurável): aparece por alguns segundos, como ao parar o mouse na borda; apertar de novo esconde |
 | Cadastro e configurações | Menu da bandeja |
 
 ## Desenvolvimento
@@ -71,10 +71,10 @@ npm run tauri build
 ## Estrutura
 
 - `src/` — interface React. Só desenha; pede ao núcleo e escuta eventos.
-  - `App.tsx` e `components/` — a ilha (pílula, expandida, trocador, trocando, notificação)
+  - `App.tsx` e `components/` — a barra (recolhida, trocador, trocando, notificação)
   - `manager/` — janela de cadastro e configurações
 - `src-tauri/src/` — núcleo em Rust:
-  - `window` — janela da ilha, modos, posição nas bordas, arraste e visibilidade (hover, tela cheia)
+  - `window` — janela da barra, modos, posição nas bordas, arraste e visibilidade (hover, tela cheia)
   - `shortcuts` — atalhos globais configuráveis
   - `switcher` — troca de contexto (editor, terminal e Explorador)
   - `apps` — detecção e escolha do editor e do shell do terminal

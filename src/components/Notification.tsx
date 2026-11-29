@@ -13,7 +13,7 @@ const ATTENTION_CLOSE_MS = 12000;
 
 /**
  * Notificação do "Sincronizar todos" (T26). Não rouba o foco; volta sozinha
- * para a pílula ou fecha com um clique.
+ * para a barra recolhida ou fecha com um clique.
  */
 export function Notification({ summary }: NotificationProps) {
   const attention = summary.items.filter(
