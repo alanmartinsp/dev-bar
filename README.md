@@ -245,7 +245,7 @@ As decisões de projeto do núcleo estão em [src-tauri/README.md](src-tauri/REA
 
 Encontrou um problema ou tem uma ideia? [Abra uma issue](https://github.com/alanmartinsp/dev-bar/issues) com a versão do dev-bar, a versão do Windows e os passos para reproduzir.
 
-Para enviar código, crie sempre a sua branch a partir de `main`, mantenha as verificações acima passando e abra um pull request para `main`.
+Para enviar código, faça um fork, crie sempre a sua branch a partir de `main`, mantenha as verificações acima passando e abra um pull request para a `main` deste repositório. As mesmas verificações rodam automaticamente no pull request.
 
 ## Licença
 
