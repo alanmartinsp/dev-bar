@@ -850,13 +850,12 @@ code {
 }
 
 .stats {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
 }
 
 .stat {
-  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   gap: 6px;

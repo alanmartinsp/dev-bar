@@ -13,7 +13,6 @@ mod monitor;
 mod process;
 mod project;
 mod shortcuts;
-mod size;
 mod switcher;
 mod tray;
 mod window;
@@ -43,7 +42,6 @@ pub fn run() {
         .setup(|app| {
             db::setup(app.handle())?;
             app.manage(actions::SyncState::default());
-            app.manage(size::SizeState::default());
             monitor::setup(app.handle());
             window::setup(app.handle())?;
             shortcuts::setup(app.handle());
@@ -83,7 +81,6 @@ pub fn run() {
             actions::pull_repo,
             actions::sync_all,
             actions::sync_repo,
-            size::repo_size,
             actions::open_repo_page,
             monitor::list_statuses,
             monitor::refresh_repo,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   AlertTriangle,
   Code2,
@@ -8,19 +8,10 @@ import {
   SquareTerminal,
   Trash2,
 } from "lucide-react";
-import {
-  api,
-  errorText,
-  type Group,
-  type Repo,
-  type RepoSize,
-  type StoredStatus,
-  type SyncOutcome,
-} from "../api";
+import { api, errorText, type Group, type Repo, type StoredStatus, type SyncOutcome } from "../api";
 import { ProviderIcon } from "../components/ProviderIcon";
 import { openEditor, openExplorer, openTerminal } from "../core";
 import { editorLabel, useSettings } from "../hooks/useSettings";
-import { formatBytes } from "../bytes";
 import { pageOf, providerOf } from "../provider";
 import { statusText, timeAgo } from "../statusText";
 import { outcomeLine } from "../syncText";
@@ -44,23 +35,6 @@ const OUTCOME_TONE: Record<SyncOutcome["kind"], string> = {
   error: "error",
 };
 
-/** Tamanho da pasta: `undefined` enquanto calcula, `null` se não deu. */
-function useRepoSize(repo: Repo): RepoSize | null | undefined {
-  const [size, setSize] = useState<RepoSize | null>();
-  useEffect(() => {
-    let active = true;
-    setSize(undefined);
-    api
-      .repoSize(repo.id)
-      .then((s) => active && setSize(s))
-      .catch(() => active && setSize(null));
-    return () => {
-      active = false;
-    };
-  }, [repo.id, repo.path]);
-  return size;
-}
-
 /** Painel da direita: resumo, ações rápidas e edição do repo selecionado. */
 export function RepoDetail({
   repo,
@@ -78,8 +52,6 @@ export function RepoDetail({
   const [syncing, setSyncing] = useState(false);
   const [outcome, setOutcome] = useState<SyncOutcome | null>(null);
   const editor = editorLabel(useSettings().settings);
-
-  const size = useRepoSize(repo);
 
   const act = (action: Promise<unknown>) => action.catch((e) => draft.setError(errorText(e)));
 
@@ -209,17 +181,6 @@ export function RepoDetail({
         <div className="stat">
           <span className="hint">Último fetch</span>
           <strong>{timeAgo(status?.fetched_at)}</strong>
-        </div>
-        <div
-          className="stat"
-          title={
-            size
-              ? `Pasta inteira, com dependências e arquivos ignorados · histórico (.git): ${formatBytes(size.git)}`
-              : undefined
-          }
-        >
-          <span className="hint">Tamanho</span>
-          <strong>{size ? formatBytes(size.total) : size === undefined ? "…" : "—"}</strong>
         </div>
       </div>
 
