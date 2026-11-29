@@ -118,20 +118,6 @@ code {
   border-bottom: 1px solid var(--line);
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-right: 12px;
-}
-
-.brand__logo {
-  width: 26px;
-  height: 12px;
-  border-radius: 999px;
-  background: var(--text);
-}
-
 .tabs {
   display: flex;
   gap: 4px;

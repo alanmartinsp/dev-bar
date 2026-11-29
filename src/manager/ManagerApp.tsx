@@ -163,9 +163,6 @@ export default function ManagerApp() {
   return (
     <div className={`mgr ${dragging && !adding ? "mgr--drop" : ""}`}>
       <header className="topbar">
-        <div className="brand">
-          <span className="brand__logo" aria-hidden="true" />
-        </div>
         <nav className="tabs" role="tablist">
           <button
             type="button"
