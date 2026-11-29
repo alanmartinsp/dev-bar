@@ -1,0 +1,5 @@
+# LF em todos os textos: o Prettier recusa CRLF no Windows.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary

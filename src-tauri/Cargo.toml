@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "Barra flutuante para trocar de projeto e ver o status git"
 authors = ["Alan Martins"]
 edition = "2021"
+license = "MIT"
+repository = "https://github.com/alanmartinsp/dev-bar"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
