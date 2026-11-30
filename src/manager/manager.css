@@ -982,16 +982,19 @@ code {
 }
 
 .stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
+/* Cada cartão tem a largura do seu texto, que nunca é cortado. */
 .stat {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-width: 0;
+  box-sizing: border-box;
+  max-width: 100%;
   padding: 14px 16px;
   border: 1px solid var(--card-border);
   border-radius: 12px;
@@ -1002,11 +1005,9 @@ code {
   display: flex;
   align-items: center;
   gap: 6px;
-  overflow: hidden;
   font-size: 15px;
   font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .stat strong.mono {
