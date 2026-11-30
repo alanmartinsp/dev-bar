@@ -15,7 +15,6 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   "island.offset": "0.5",
   "island.hover_delay": "300",
   "pill.hidden": "false",
-  "update.auto": "true",
 };
 
 const EDITOR_LABELS: Record<string, string> = {

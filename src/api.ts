@@ -67,8 +67,7 @@ export type SyncSummary = {
   items: { repo_id: number; name: string; outcome: SyncOutcome }[];
 };
 
-export type UpdatePhase =
-  "idle" | "checking" | "downloading" | "up_to_date" | "ready" | "error" | "unsupported";
+export type UpdatePhase = "idle" | "checking" | "downloading" | "ready";
 
 export type UpdateStatus = {
   phase: UpdatePhase;
@@ -77,7 +76,6 @@ export type UpdateStatus = {
   version: string | null;
   /** O que mudou desde a instalada, da mais nova para a mais antiga. */
   notes: { version: string; text: string }[];
-  error: string | null;
 };
 
 export type SyncProgress = { done: number; total: number };
@@ -132,7 +130,6 @@ export const api = {
   listApps: () => invoke<AppsInfo>("list_apps"),
   pickProgram: () => invoke<string | null>("pick_program"),
   updateStatus: () => invoke<UpdateStatus>("update_status"),
-  checkUpdates: () => invoke<UpdateStatus>("check_updates"),
   /** Fecha o app, instala e abre a versão nova; só volta se falhar. */
   installUpdate: () => invoke<void>("install_update"),
   getAutostart: () => invoke<boolean>("get_autostart"),

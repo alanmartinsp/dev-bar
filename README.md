@@ -76,9 +76,9 @@ O dev-bar passa a iniciar com o Windows e fica na bandeja do sistema. Você pode
 
 ### Atualizações
 
-A partir da versão 0.2.0, o dev-bar procura uma versão nova ao abrir e uma vez por dia, e a baixa em segundo plano. Quando ela está pronta, a engrenagem da barra ganha um ponto e a janela mostra o que mudou. **Nada reinicia sozinho**: a troca acontece quando você clica em **Reiniciar e atualizar**.
+A partir da versão 0.2.0, o dev-bar procura uma versão nova ao abrir e uma vez por dia, e a baixa em segundo plano. Quando ela está pronta, a engrenagem da barra ganha um ponto e um aviso com o que mudou aparece no topo da janela. **Nada reinicia sozinho**: a troca acontece quando você clica em **Reiniciar e atualizar**.
 
-Em **Configurações → Sistema** você pode procurar na hora ou desligar a procura automática. Quem usa a 0.1.0 ou uma beta precisa instalar a versão nova à mão uma última vez; saia do dev-bar pela bandeja antes. Os repositórios e as configurações são mantidos.
+Quem usa a 0.1.0 ou uma beta precisa instalar a versão nova à mão uma última vez; saia do dev-bar pela bandeja antes. Os repositórios e as configurações são mantidos.
 
 ## Primeiros passos
 

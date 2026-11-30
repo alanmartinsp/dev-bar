@@ -2,7 +2,7 @@
 //!
 //! Procura uma versão nova ao abrir e uma vez por dia, baixa em segundo plano
 //! e confere a assinatura. Nada reinicia sozinho: a troca só acontece quando a
-//! pessoa pede. Falhas da procura automática vão só para o log.
+//! pessoa pede. Falhas da procura vão só para o log.
 
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
@@ -13,13 +13,9 @@ use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::actions::SyncState;
-use crate::db::{store, Db};
 
 /// Evento com o `UpdateStatus` atual.
 pub const UPDATE_STATUS: &str = "update-status";
-
-/// Configuração: procurar atualizações sozinho (`true` ou `false`).
-pub const AUTO_KEY: &str = "update.auto";
 
 /// Espera depois de abrir, para não disputar com o início do app.
 const FIRST_CHECK: Duration = Duration::from_secs(15);
@@ -36,11 +32,7 @@ pub enum Phase {
     Idle,
     Checking,
     Downloading,
-    UpToDate,
     Ready,
-    Error,
-    /// Rodando do código: não há instalação para atualizar.
-    Unsupported,
 }
 
 /// O que mudou numa versão.
@@ -58,7 +50,6 @@ pub struct UpdateStatus {
     pub version: Option<String>,
     /// Notas das versões depois da instalada, da mais nova para a mais antiga.
     pub notes: Vec<VersionNotes>,
-    pub error: Option<String>,
 }
 
 struct Ready {
@@ -72,16 +63,10 @@ pub struct UpdateState {
     ready: Mutex<Option<Ready>>,
 }
 
-/// Inicia a procura automática.
+/// Inicia a procura automática. Rodando do código não há o que atualizar.
 pub fn setup(app: &AppHandle) {
     let state = UpdateState::default();
-    {
-        let mut status = state.status.lock().unwrap();
-        status.current = app.package_info().version.to_string();
-        if cfg!(debug_assertions) {
-            status.phase = Phase::Unsupported;
-        }
-    }
+    state.status.lock().unwrap().current = app.package_info().version.to_string();
     app.manage(state);
     if cfg!(debug_assertions) {
         return;
@@ -91,9 +76,9 @@ pub fn setup(app: &AppHandle) {
         std::thread::sleep(FIRST_CHECK);
         let mut last: Option<SystemTime> = None;
         loop {
-            if is_due(last, SystemTime::now()) && auto_enabled(&app) {
+            if is_due(last, SystemTime::now()) {
                 last = Some(SystemTime::now());
-                tauri::async_runtime::block_on(check(&app, false));
+                tauri::async_runtime::block_on(check(&app));
             }
             std::thread::sleep(TICK);
         }
@@ -105,15 +90,7 @@ fn is_due(last: Option<SystemTime>, now: SystemTime) -> bool {
     last.is_none_or(|t| now.duration_since(t).map_or(true, |d| d >= INTERVAL))
 }
 
-fn auto_enabled(app: &AppHandle) -> bool {
-    app.state::<Db>()
-        .with(|c| store::get_setting(c, AUTO_KEY))
-        .ok()
-        .flatten()
-        .is_none_or(|v| v != "false")
-}
-
-fn set_status(app: &AppHandle, change: impl FnOnce(&mut UpdateStatus)) -> UpdateStatus {
+fn set_status(app: &AppHandle, change: impl FnOnce(&mut UpdateStatus)) {
     let status = {
         let state = app.state::<UpdateState>();
         let mut status = state.status.lock().unwrap();
@@ -123,51 +100,28 @@ fn set_status(app: &AppHandle, change: impl FnOnce(&mut UpdateStatus)) -> Update
     if let Err(e) = app.emit(UPDATE_STATUS, &status) {
         log::error!("falha ao emitir {UPDATE_STATUS}: {e}");
     }
-    status
 }
 
-/// Procura e baixa. Uma procura por vez; com uma versão já pronta, não faz
-/// nada. `manual` mostra o erro na tela; a automática só o registra.
-async fn check(app: &AppHandle, manual: bool) -> UpdateStatus {
-    {
-        let state = app.state::<UpdateState>();
-        let mut status = state.status.lock().unwrap();
-        if matches!(
-            status.phase,
-            Phase::Checking | Phase::Downloading | Phase::Ready | Phase::Unsupported
-        ) {
-            return status.clone();
-        }
-        status.phase = Phase::Checking;
-        status.error = None;
+/// Procura e baixa. Com uma versão já pronta, não faz nada.
+async fn check(app: &AppHandle) {
+    if app.state::<UpdateState>().status.lock().unwrap().phase == Phase::Ready {
+        return;
     }
-    set_status(app, |_| {});
-
+    set_status(app, |s| s.phase = Phase::Checking);
     match find_and_download(app).await {
         Ok(Some(ready)) => {
-            let version = ready.update.version.clone();
             *app.state::<UpdateState>().ready.lock().unwrap() = Some(ready);
-            set_status(app, |s| {
-                s.phase = Phase::Ready;
-                s.version = Some(version);
-            })
+            set_status(app, |s| s.phase = Phase::Ready);
         }
-        Ok(None) => set_status(app, |s| {
-            s.phase = Phase::UpToDate;
-            s.version = None;
-        }),
-        Err(e) => {
-            eprintln!("[dev-bar] procura de atualização falhou: {e}");
+        result => {
+            if let Err(e) = result {
+                eprintln!("[dev-bar] procura de atualização falhou: {e}");
+            }
             set_status(app, |s| {
+                s.phase = Phase::Idle;
                 s.version = None;
                 s.notes.clear();
-                if manual {
-                    s.phase = Phase::Error;
-                    s.error = Some(e);
-                } else {
-                    s.phase = Phase::Idle;
-                }
-            })
+            });
         }
     }
 }
@@ -234,12 +188,6 @@ fn select_notes(text: &str, current: &str, latest: &str) -> Vec<VersionNotes> {
 #[tauri::command]
 pub fn update_status(state: tauri::State<'_, UpdateState>) -> UpdateStatus {
     state.status.lock().unwrap().clone()
-}
-
-/// "Procurar atualizações", em Configurações.
-#[tauri::command]
-pub async fn check_updates(app: AppHandle) -> UpdateStatus {
-    check(&app, true).await
 }
 
 /// "Reiniciar e atualizar": fecha o app, instala e abre a versão nova.

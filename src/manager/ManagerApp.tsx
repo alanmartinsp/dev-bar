@@ -108,7 +108,7 @@ export default function ManagerApp() {
 
   let body;
   if (tab === "settings") {
-    body = <SettingsPanel update={update} />;
+    body = <SettingsPanel />;
   } else if (adding) {
     body = (
       <AddRepo
@@ -165,6 +165,8 @@ export default function ManagerApp() {
 
   return (
     <div className={`mgr ${dragging && !adding ? "mgr--drop" : ""}`}>
+      {update && <UpdateNotice status={update} />}
+
       <header className="topbar">
         <nav className="tabs" role="tablist">
           <button
@@ -208,8 +210,6 @@ export default function ManagerApp() {
           </span>
         )}
       </header>
-
-      {update && <UpdateNotice status={update} />}
 
       {error && (
         <p className="banner banner--error banner--top" role="alert">

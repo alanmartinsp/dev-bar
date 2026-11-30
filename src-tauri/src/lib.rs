@@ -91,7 +91,6 @@ pub fn run() {
             project::current_project,
             project::switcher_data,
             updates::update_status,
-            updates::check_updates,
             updates::install_update,
             tray::get_autostart,
             tray::set_autostart,

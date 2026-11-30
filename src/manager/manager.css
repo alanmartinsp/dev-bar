@@ -526,19 +526,18 @@ code {
   display: flex;
   flex-direction: column;
   flex: none;
-  gap: 10px;
-  margin: 12px 20px;
-  padding: 12px 16px;
-  border: 1px solid var(--accent);
-  border-radius: 12px;
-  background: #151c2c;
+  gap: 8px;
+  padding: 8px 20px;
+  border-bottom: 1px solid #2c4372;
+  background: #16223b;
+  font-size: 13px;
 }
 
 .update__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: 6px 12px;
 }
 
 .update__head svg {
@@ -546,23 +545,31 @@ code {
   color: var(--accent);
 }
 
-.update__text {
-  flex: 1;
+.update__toggle {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.update__toggle svg {
+  transition: transform 120ms;
+}
+
+.update__toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
 }
 
 .update__notes {
   max-height: 220px;
   overflow-y: auto;
+  padding-bottom: 6px;
   color: var(--text-2);
-  font-size: 13px;
-}
-
-.update__notes summary {
-  width: max-content;
-  cursor: pointer;
 }
 
 .update__notes h3 {

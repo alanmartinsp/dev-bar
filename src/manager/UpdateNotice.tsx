@@ -1,15 +1,18 @@
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { ChevronRight, Download } from "lucide-react";
 import { api, errorText, type UpdateStatus } from "../api";
 import { parseNotes } from "../releaseNotes";
 
-/** Aviso "Atualização pronta": nada reinicia até a pessoa clicar. */
+/**
+ * Faixa no topo da janela quando há uma versão nova já baixada. Nada reinicia
+ * até a pessoa clicar.
+ */
 export function UpdateNotice({ status }: { status: UpdateStatus }) {
   const [installing, setInstalling] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hidden, setHidden] = useState(false);
+  const [showNotes, setShowNotes] = useState(false);
 
-  if (status.phase !== "ready" || hidden) return null;
+  if (status.phase !== "ready") return null;
 
   const install = () => {
     setInstalling(true);
@@ -23,22 +26,33 @@ export function UpdateNotice({ status }: { status: UpdateStatus }) {
   return (
     <section className="update" role="status" aria-label="Atualização pronta">
       <div className="update__head">
-        <Download size={18} aria-hidden="true" />
+        <Download size={16} aria-hidden="true" />
         <span className="update__text">
-          <strong>Atualização pronta</strong>
-          <span className="hint">A versão {status.version} já foi baixada.</span>
+          <strong>Atualização pronta</strong> · a versão {status.version} já foi baixada
         </span>
-        <button type="button" className="btn" onClick={() => setHidden(true)}>
-          Depois
-        </button>
-        <button type="button" className="btn btn--primary" disabled={installing} onClick={install}>
+        {status.notes.length > 0 && (
+          <button
+            type="button"
+            className="update__toggle"
+            aria-expanded={showNotes}
+            onClick={() => setShowNotes((v) => !v)}
+          >
+            <ChevronRight size={14} aria-hidden="true" />O que mudou
+          </button>
+        )}
+        <span className="spacer" />
+        <button
+          type="button"
+          className="btn btn--small btn--primary"
+          disabled={installing}
+          onClick={install}
+        >
           {installing ? "Reiniciando…" : "Reiniciar e atualizar"}
         </button>
       </div>
       {error && <p className="srow__error">{error}</p>}
-      {status.notes.length > 0 && (
-        <details className="update__notes" open>
-          <summary>O que mudou</summary>
+      {showNotes && (
+        <div className="update__notes">
           {status.notes.map((n) => (
             <div key={n.version}>
               {status.notes.length > 1 && <h3>Versão {n.version}</h3>}
@@ -51,7 +65,7 @@ export function UpdateNotice({ status }: { status: UpdateStatus }) {
               ))}
             </div>
           ))}
-        </details>
+        </div>
       )}
     </section>
   );

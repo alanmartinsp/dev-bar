@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { AppWindow, Keyboard, LayoutGrid, Power, RefreshCw, type LucideIcon } from "lucide-react";
-import { api, errorText, type AppsInfo, type UpdateStatus } from "../api";
+import { api, errorText, type AppsInfo } from "../api";
 import { useSettings, DEFAULT_SETTINGS } from "../hooks/useSettings";
 import { displayShortcut, shortcutFromEvent } from "../shortcutText";
 
@@ -29,7 +29,7 @@ const FIXED_SHORTCUTS = [
 ];
 
 /** Aba Configurações: cada opção é uma linha com explicação e controle. */
-export function SettingsPanel({ update }: { update: UpdateStatus | null }) {
+export function SettingsPanel() {
   const { settings } = useSettings();
   const scrollRef = useRef<HTMLElement>(null);
   const [active, setActive] = useState(SECTIONS[0].id);
@@ -154,17 +154,6 @@ export function SettingsPanel({ update }: { update: UpdateStatus | null }) {
 
         <Section id="sistema" title="Sistema">
           <AutostartRow />
-          <Row
-            title="Procurar atualizações sozinho"
-            hint="Ao abrir e uma vez por dia. Baixa em segundo plano e só instala quando você pedir."
-          >
-            <SettingSwitch
-              label="Procurar atualizações sozinho"
-              checked={settings["update.auto"] !== "false"}
-              onChange={(on) => api.setSetting("update.auto", on ? "true" : "false")}
-            />
-          </Row>
-          {update && <UpdateRow status={update} />}
         </Section>
       </main>
     </div>
@@ -698,52 +687,6 @@ function HoverDelayRow({ current }: { current: string }) {
           </button>
         ))}
       </div>
-    </Row>
-  );
-}
-
-/** Texto do estado da atualização. */
-function updateText(s: UpdateStatus): string {
-  switch (s.phase) {
-    case "checking":
-      return "Procurando atualizações…";
-    case "downloading":
-      return `Baixando a versão ${s.version}…`;
-    case "up_to_date":
-      return "Você está na versão mais recente.";
-    case "ready":
-      return `A versão ${s.version} está pronta para instalar.`;
-    case "unsupported":
-      return "Rodando do código: sem atualização automática.";
-    case "error":
-    case "idle":
-      return "As atualizações vêm das releases no GitHub.";
-  }
-}
-
-/** Versão instalada, procura manual e instalação. */
-function UpdateRow({ status }: { status: UpdateStatus }) {
-  const [error, setError] = useState<string | null>(null);
-  const busy = status.phase === "checking" || status.phase === "downloading";
-  const ready = status.phase === "ready";
-
-  return (
-    <Row
-      title={`Versão ${status.current}`}
-      hint={updateText(status)}
-      error={error ?? (status.error && `Não foi possível atualizar: ${status.error}`)}
-    >
-      <button
-        type="button"
-        className={ready ? "btn btn--primary" : "btn"}
-        disabled={busy || status.phase === "unsupported"}
-        onClick={() => {
-          setError(null);
-          (ready ? api.installUpdate() : api.checkUpdates()).catch((e) => setError(errorText(e)));
-        }}
-      >
-        {ready ? "Reiniciar e atualizar" : busy ? "Aguarde…" : "Procurar atualizações"}
-      </button>
     </Row>
   );
 }
