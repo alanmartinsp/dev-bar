@@ -8,8 +8,9 @@ use tauri_plugin_autostart::ManagerExt;
 use crate::db::{store, Db};
 use crate::{manager, window};
 
-/// Marca que o início automático já foi configurado uma vez (ligado por padrão).
-const AUTOSTART_INITIALIZED: &str = "autostart.initialized";
+/// Escolha do usuário para o início com o Windows ("true"/"false"). Sem valor,
+/// vale ligado.
+const AUTOSTART_ENABLED: &str = "autostart.enabled";
 
 /// Cria o ícone da bandeja com o menu do dev-bar.
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
@@ -48,7 +49,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     }
     tray.build(app)?;
 
-    enable_autostart_once(app);
+    sync_autostart(app);
     Ok(())
 }
 
@@ -62,26 +63,31 @@ fn open_manager(app: &AppHandle, tab: &'static str) {
     });
 }
 
-/// Liga o início com o Windows na primeira execução do app instalado. Em
-/// builds de desenvolvimento não mexe, para não registrar o executável de debug.
-fn enable_autostart_once(app: &AppHandle) {
+/// Garante o início com o Windows conforme a escolha salva (ligado por padrão).
+///
+/// Roda a cada abertura: a atualização reinstala o app e o instalador apaga a
+/// entrada de inicialização do Windows, então ela é recriada aqui. Em builds de
+/// desenvolvimento não mexe, para não registrar o executável de debug.
+fn sync_autostart(app: &AppHandle) {
     if cfg!(debug_assertions) {
         return;
     }
-    let db = app.state::<Db>();
-    let done = db
-        .with(|c| store::get_setting(c, AUTOSTART_INITIALIZED))
+    let wanted = app
+        .state::<Db>()
+        .with(|c| store::get_setting(c, AUTOSTART_ENABLED))
         .ok()
         .flatten()
-        .is_some();
-    if done {
+        .map_or(true, |v| v != "false");
+    if !wanted {
         return;
     }
-    if let Err(e) = app.autolaunch().enable() {
+    let launcher = app.autolaunch();
+    if launcher.is_enabled().unwrap_or(false) {
+        return;
+    }
+    if let Err(e) = launcher.enable() {
         log::error!("falha ao ligar o início com o Windows: {e}");
-        return;
     }
-    let _ = db.with(|c| store::set_setting(c, AUTOSTART_INITIALIZED, "true"));
 }
 
 #[tauri::command]
@@ -97,5 +103,9 @@ pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
     } else {
         launcher.disable()
     }
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?;
+    let value = if enabled { "true" } else { "false" };
+    app.state::<Db>()
+        .with(|c| store::set_setting(c, AUTOSTART_ENABLED, value))
+        .map_err(|e| e.to_string())
 }
